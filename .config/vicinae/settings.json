@@ -275,44 +275,11 @@
       },
       "applications": {
          "entrypoints": {
-            "com.TickTick.task.mac": {
-               "shortcut": "alt+P"
-            },
             "com.apple.Passwords": {
                "alias": "pass"
             },
-            "com.apple.finder": {
-               "shortcut": "alt+F"
-            },
-            "com.cron.electron": {
-               "shortcut": "alt+C"
-            },
-            "com.google.GeminiMacOS": {
-               "shortcut": "alt+G"
-            },
-            "com.hnc.Discord": {
-               "shortcut": "alt+D"
-            },
-            "com.readdle.SparkDesktop": {
-               "shortcut": "alt+S"
-            },
             "com.spotify.client": {
                "shortcut": "alt+M"
-            },
-            "dev.zed.Zed": {
-               "shortcut": "alt+Z"
-            },
-            "md.obsidian": {
-               "shortcut": "alt+O"
-            },
-            "net.imput.helium": {
-               "shortcut": "alt+B"
-            },
-            "org.alacritty": {
-               "shortcut": "alt+A"
-            },
-            "ru.keepcoder.Telegram": {
-               "shortcut": "alt+T"
             }
          }
       },
