@@ -13,6 +13,8 @@
       # Finder sidebar icon size:
       # 1 = small, 2 = medium, 3 = large
       NSTableViewDefaultSizeMode = 2;
+      # Do not switch to another Space when activating an application (prevents jumping spaces on Cmd+H)
+      AppleSpacesSwitchOnActivate = false;
     };
 
     dock = {
