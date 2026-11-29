@@ -30,7 +30,6 @@
       "hiddenbar"
       "obsidian"
       "orbstack"
-      "raycast"
       "readdle-spark"
       "zed"
       "telegram"
