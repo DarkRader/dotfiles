@@ -1,3 +1,5 @@
+# macOS-specific shell configuration
+
 # Select and activate a nix-darwin profile.
 darwin-switch() {
   local profile="$1"
@@ -22,3 +24,6 @@ darwin-switch() {
   sudo -H darwin-rebuild switch \
     --flake "$HOME/dotfiles/nix#macbook-$profile"
 }
+
+alias darwin-personal="darwin-switch personal"
+alias darwin-work="darwin-switch work"

@@ -35,9 +35,15 @@ plugins=(git colorize colored-man-pages zsh-syntax-highlighting command-not-foun
 
 echo
 
-# ALIASES
+# PATH (ensure ~/.local/bin is available before checking local tools like mise/starship)
+[[ ":$PATH:" != *":$HOME/.local/bin:"* ]] && export PATH="$HOME/.local/bin:$PATH"
+
+# ALIASES & OS-SPECIFIC CONFIG
 [[ -f ~/.zsh/aliases.zsh ]] && source ~/.zsh/aliases.zsh
-[[ -f ~/.zsh/darwin-switch.zsh ]] && source ~/.zsh/darwin-switch.zsh
+case "$OSTYPE" in
+  darwin*) [[ -f ~/.zsh/macos.zsh ]] && source ~/.zsh/macos.zsh ;;
+  linux*)  [[ -f ~/.zsh/linux.zsh ]] && source ~/.zsh/linux.zsh ;;
+esac
 
 # Load Starship
 command -v starship >/dev/null 2>&1 && eval "$(starship init zsh)"
@@ -48,7 +54,3 @@ command -v mise >/dev/null 2>&1 && eval "$(mise activate zsh)"
 # ---------------------------------------------------------------------------------------
 # --------------E-N-D---Z-S-H---C-O-N-F-I-G----------------------------------------------
 # ---------------------------------------------------------------------------------------
-
-export PATH="$HOME/.local/python-3.13.3-tk/bin:$PATH"
-
-export PATH="$HOME/.local/bin:$PATH"
