@@ -1,0 +1,134 @@
+// Shared Vicinae configuration (macOS & Linux).
+// Imported by the OS-specific settings.json so GUI edits never overwrite comments or structure.
+// Learn more: https://docs.vicinae.com/config
+{
+  "$schema": "https://vicinae.com/schemas/config.json",
+  "pop_to_root_on_close": false,
+  "pop_to_root_timeout": 15,
+  "global_shortcuts": {
+    "toggle": "control+SPACE"
+  },
+  "font": {
+    "normal": {
+      "family": "JetBrainsMono Nerd Font",
+      "size": 13
+    }
+  },
+  "theme": {
+    "dark": {
+      "name": "dracula"
+    }
+  },
+  "launcher_window": {
+    "opacity": 0.3,
+    "material": "auto"
+  },
+  "providers": {
+    "@g0d/store.raycast.time": {
+      "entrypoints": {
+        "index": {
+          "alias": "time"
+        }
+      }
+    },
+    "@marcjulian/store.raycast.obsidian": {
+      "preferences": {
+        "configFileName": ".obsidian"
+      },
+      "entrypoints": {
+        "createNoteCommand": {
+          "alias": "crnote",
+          "preferences": {
+            "blankNote": false,
+            "focusContentArea": true,
+            "openOnCreate": false,
+            "prefPath": "0.Inbox",
+            "prefNoteName": "Untitled",
+            "prefNoteContent": "",
+            "fillFormWithDefaults": false,
+            "prefTag": "",
+            "tags": "",
+            "folderActions": ""
+          }
+        },
+        "searchNoteCommand": {
+          "shortcut": "control+shift+O",
+          "preferences": {
+            "showDetail": true,
+            "showMetadata": false,
+            "searchContent": false,
+            "fuzzySearch": false,
+            "primaryAction": "quicklook"
+          }
+        },
+        "starredNotesCommand": {
+          "shortcut": "control+shift+B"
+        }
+      }
+    },
+    "@mattisssa/store.raycast.spotify-player": {
+      "enabled": false,
+      "entrypoints": {
+        "devices": {
+          "enabled": true
+        },
+        "findLyrics": {
+          "enabled": true
+        },
+        "generatePlaylist": {
+          "enabled": false
+        },
+        "like": {
+          "enabled": true
+        },
+        "next": {
+          "enabled": true
+        },
+        "nowPlaying": {
+          "enabled": true
+        },
+        "previous": {
+          "enabled": true
+        },
+        "queue": {
+          "enabled": true
+        },
+        "search": {
+          "enabled": true
+        },
+        "togglePlayPause": {
+          "enabled": false
+        },
+        "volume": {
+          "enabled": true
+        },
+        "yourLibrary": {
+          "enabled": true
+        }
+      }
+    },
+    "clipboard": {
+      "entrypoints": {
+        "history": {
+          "alias": "his"
+        }
+      }
+    },
+    "core": {
+      "entrypoints": {
+        "search-emojis": {
+          "shortcut": "super+control+alt+E"
+        }
+      }
+    },
+    "raycast-compat": {
+      "entrypoints": {
+        "store": {
+          "preferences": {
+            "alwaysShowIntro": true
+          }
+        }
+      }
+    }
+  }
+}

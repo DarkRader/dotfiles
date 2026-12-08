@@ -13,7 +13,8 @@ root = "~/dotfiles"
 "~/.config/openlogi/config.toml" = {}
 "~/.config/starship.toml" = {}
 "~/.config/tmux/tmux.conf" = {}
-"~/.config/vicinae/settings.json" = {}
+"~/.config/vicinae/shared.json" = {}
+"~/.config/vicinae/settings.json" = { source = ".config/vicinae/settings.macos.json" }
 "~/.config/zed/settings.json" = {}
 
 "~/.warp/settings.toml" = {}
