@@ -4,3 +4,25 @@
 [dotfiles]
 # Use shared Vicinae config directly until a separate settings.linux.json is added
 "~/.config/vicinae/settings.json" = { source = ".config/vicinae/shared.json" }
+
+# Home Manager Tasks (Linux)
+[tasks.check]
+description = "Run all repository health checks (dotfiles symlinks, nix flake, git diff)"
+depends = ["dot:diff", "nix:check"]
+run = "git diff --check"
+
+[tasks."nix:linux"]
+description = "Apply Linux Home Manager and Flatpak configuration (x86_64)"
+run = "nix run home-manager/master -- switch --flake ./nix#linux"
+
+[tasks."nix:check"]
+description = "Verify flake evaluation across configurations"
+run = "nix flake check ./nix"
+
+[tasks."nix:update"]
+description = "Update nix flake lockfile dependencies"
+run = "nix flake update --flake ./nix"
+
+[tasks."nix:gc"]
+description = "Clean up old generations and garbage collect nix store"
+run = "nix-collect-garbage -d"

@@ -2,25 +2,30 @@
 
 ## Repository Overview
 
-This is a macOS dotfiles repository managed with [mise](https://mise.jdx.dev/). It contains shell,
-terminal, editor, CLI, Raycast, and Homebrew configuration. There is no
-application build system, runtime package, or automated test suite.
+This is a cross-platform dotfiles repository for **macOS** and **Linux** managed
+with [mise](https://mise.jdx.dev/). It contains shell, terminal, editor, CLI, window manager, launcher, and declarative Nix
+configurations. There is no application build system, runtime package, or
+automated test suite.
 
-The repository is the source of truth. mise creates declarative symlinks in the user's
-home directory; generated home-directory links must not be committed here.
+The repository is the source of truth. `mise` creates declarative symlinks in
+the user's home directory; generated home-directory links must not be committed
+here. `.miserc.toml` sets `auto_env = true` so `mise` automatically loads
+`mise.macos.toml` on macOS and `mise.linux.toml` on Linux alongside `mise.toml`.
 
 ## Important Paths
 
-- `.config/`, `.warp/`, `.zsh/`: configuration packages.
-- `.zshrc`: root-level shell entrypoint.
-- `mise.toml`: declarative dotfile mappings, tool definitions, and repository tasks.
-- `nix/`: nix-darwin and Nix flake configuration (including declarative
-  Homebrew via nix-homebrew); operated via repository `mise` tasks (`nix:*`),
-  excluded from `[dotfiles]` symlinks.
-- `raycast/`: Raycast import source; not mise-managed.
+- `.aerospace.toml`: macOS AeroSpace window manager config (mapped in `mise.macos.toml`).
+- `.config/`, `.warp/`, `.zsh/`: configuration packages (`~/.zsh` includes `aliases.zsh`, `macos.zsh`, and `linux.zsh`).
+- `.zshrc`: root-level OS-aware shell entrypoint.
+- `.miserc.toml`: enables `auto_env = true` for OS-specific `mise` configs.
+- `mise.toml`: shared dotfile mappings and repository tasks.
+- `mise.macos.toml`: macOS-only tools (`macicon`), dotfiles, and `nix-darwin` / icon tasks.
+- `mise.linux.toml`: Linux-only dotfiles and Home Manager tasks.
+- `nix/`: cross-platform Nix flake (`nix/shared/`, `nix/mac/` for `nix-darwin` + `nix-homebrew`, `nix/linux/` for Home Manager + `nix-flatpak`, plus `icons/` and `wallpapers/`); operated via `mise nix:*`, excluded from `[dotfiles]` symlinks.
+- `raycast/`: Raycast import source (macOS); not mise-managed.
 - `.gitignore`: files excluded from Git.
 
-`nix/` and `raycast/` are intentionally excluded from `[dotfiles]` in `mise.toml`
+`nix/` and `raycast/` are intentionally excluded from `[dotfiles]` in `mise`
 even though their source files remain tracked by Git.
 
 ## Setup And Verification
@@ -38,12 +43,14 @@ links with `ls -l <home-path>` and `readlink <home-path>`.
 
 ### Repository Tasks
 
-Task suites are configured in `mise.toml` (`mise tasks`):
+Task suites are configured across `mise.toml`, `mise.macos.toml`, and
+`mise.linux.toml` (`mise tasks`):
 
 - **Verification**: `mise check` (runs `dot:diff`, `nix:check`, and `git diff --check` in one step)
 - **Dotfiles**: `mise dot:apply`, `mise dot:diff`, `mise dot:status`, `mise dot:add <path>`, `mise dot:unapply`
-- **Nix-Darwin**: `mise nix:personal` (alias `darwin:personal`), `mise nix:work` (alias `darwin:work`), `mise nix:check` (alias `darwin:check`), `mise nix:build`, `mise nix:update`, `mise nix:gc`
-- **Icons (`macicon`)**: `mise icon`, `mise icon:sync`, `mise icon:all`, `mise icon:create-theme`, `mise icon:preview`
+- **Nix (macOS)**: `mise nix:personal` (alias `darwin:personal`), `mise nix:work` (alias `darwin:work`), `mise nix:check` (alias `darwin:check`), `mise nix:build`, `mise nix:update`, `mise nix:gc`
+- **Nix (Linux)**: `mise nix:linux`, `mise nix:check`, `mise nix:update`, `mise nix:gc`
+- **Icons (`macicon`, macOS)**: `mise icon`, `mise icon:sync`, `mise icon:all`, `mise icon:create-theme`, `mise icon:preview`
 
 Before claiming a documentation or configuration change is complete:
 
@@ -60,7 +67,9 @@ There are no project tests to run. When dotfile behavior is relevant, use
 1. Read the relevant package and existing documentation before editing.
 2. Add or edit the source file inside this repository, not the generated file
    in `$HOME`.
-3. For a new path, declare it in `mise.toml` under `[dotfiles]` (or run `mise dot add -l <path>`).
+3. For a new path, declare it under `[dotfiles]` in `mise.toml` (shared),
+   `mise.macos.toml` (macOS-only), or `mise.linux.toml` (Linux-only), or run
+   `mise dot add -l <path>`.
 4. Preview with `mise dot diff` and apply with `mise dot apply`.
 5. Confirm the expected home path is a symlink into this repository.
 6. Keep unrelated working-tree changes intact and review `git diff`.
@@ -74,7 +83,7 @@ package. For example, `~/.config/example/settings.toml` belongs at
 - Do not commit secrets, tokens, private keys, machine-local state, or
   generated metadata.
 - Prefer ASCII and concise Markdown.
-- Keep documentation commands accurate for macOS and mise.
+- Keep documentation commands accurate for macOS, Linux, and mise.
 - Do not overwrite an unmanaged home file to resolve a conflict; back it
   up or merge it deliberately.
 - Keep changes focused. Do not reformat unrelated configuration or remove

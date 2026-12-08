@@ -1,5 +1,7 @@
 { pkgs, getIcon, ... }:
 let
+  sharedPackages = import ../../shared/packages.nix pkgs;
+
   alacrittyWithCustomIcon = pkgs.runCommand "alacritty-${pkgs.alacritty.version}" {
     meta = pkgs.alacritty.meta // {
       mainProgram = "alacritty";
@@ -15,42 +17,8 @@ in
   # Install terminfo for Alacritty, Kitty, and other modern terminal emulators
   environment.enableAllTerminfo = true;
 
-  environment.systemPackages = [
-    # Editor
-    pkgs.neovim
-
-    # Core CLI and repository tools
-    pkgs.git
-    pkgs.gh
-    pkgs.ripgrep
-    pkgs.fd
-    pkgs.tree-sitter
-    pkgs.lazygit
-    pkgs.fzf
-
-    # Shell and terminal
+  environment.systemPackages = sharedPackages ++ [
     alacrittyWithCustomIcon
-    pkgs.oh-my-zsh
-    pkgs.starship
-    pkgs.eza
-    pkgs.tmux
-    pkgs.zsh-syntax-highlighting
-
-    # Languages and package managers
-    pkgs.python313Packages.pygments
-    pkgs.pnpm
-    pkgs.nodejs
-    pkgs.uv
-
-    # Development tools
-    pkgs.nixd
-    pkgs.nil
-    pkgs.pre-commit
-    pkgs.skills
-    pkgs.mise
-
-    # Media and system tools
-    pkgs.ffmpeg
   ];
 
   system.activationScripts.postActivation.text = ''

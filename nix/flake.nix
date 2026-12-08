@@ -1,5 +1,5 @@
 {
-  description = "DarkRader nix-darwin system flake";
+  description = "DarkRader cross-platform Nix flake (macOS & Linux)";
 
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixpkgs-unstable";
@@ -8,12 +8,18 @@
     nix-homebrew.url = "github:zhaofengli/nix-homebrew";
     darwin-custom-icons.url = "github:ryanccn/nix-darwin-custom-icons";
     mac-app-util.url = "github:hraban/mac-app-util";
+
+    home-manager = {
+      url = "github:nix-community/home-manager";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+    nix-flatpak.url = "github:gmodena/nix-flatpak";
   };
 
-  outputs = { self, nix-darwin, nix-homebrew, darwin-custom-icons, mac-app-util, ... }:
+  outputs = { self, nixpkgs, nix-darwin, nix-homebrew, darwin-custom-icons, mac-app-util, home-manager, nix-flatpak, ... }:
   let
-    commonModules = { user, home ? "/Users/${user}" }: [
-      ./shared.nix
+    commonDarwinModules = { user, home ? "/Users/${user}" }: [
+      ./mac/shared.nix
       mac-app-util.darwinModules.default
       nix-homebrew.darwinModules.nix-homebrew
       darwin-custom-icons.darwinModules.default
@@ -41,22 +47,40 @@
     ];
 
     mkMacbook = { profile, user, home ? "/Users/${user}" }: nix-darwin.lib.darwinSystem {
-      modules = commonModules { inherit user home; } ++ [ profile ];
+      modules = commonDarwinModules { inherit user home; } ++ [ profile ];
     };
+
+    mkLinux = { system ? "x86_64-linux", username ? "artem", homeDirectory ? "/home/${username}" }:
+      home-manager.lib.homeManagerConfiguration {
+        pkgs = nixpkgs.legacyPackages.${system};
+        extraSpecialArgs = {
+          inherit username homeDirectory;
+        };
+        modules = [
+          nix-flatpak.homeManagerModules.nix-flatpak
+          ./linux
+        ];
+      };
   in
   {
     darwinConfigurations."macbook-personal" =
       mkMacbook {
-        profile = ./personal;
+        profile = ./mac/personal;
         user = "Artyom";
         home = "/Users/Artyom_1";
       };
 
     darwinConfigurations."macbook-work" =
       mkMacbook {
-        profile = ./work;
+        profile = ./mac/work;
         user = "artem";
         home = "/Users/artem";
+      };
+
+    homeConfigurations."linux" =
+      mkLinux {
+        system = "x86_64-linux";
+        username = "artem";
       };
 
     darwinPackages =

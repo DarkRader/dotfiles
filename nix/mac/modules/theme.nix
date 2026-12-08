@@ -3,8 +3,8 @@ let
   theme = config.theme.icons;
   getIcon = name:
     let
-      target = ../icons + "/${theme}/${name}.icns";
-      fallback = ../icons/light + "/${name}.icns";
+      target = ../../icons + "/${theme}/${name}.icns";
+      fallback = ../../icons/light + "/${name}.icns";
     in
       if builtins.pathExists target then target else fallback;
 in

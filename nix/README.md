@@ -1,126 +1,83 @@
-# Nix-Darwin Configuration
+# Cross-Platform Nix Configuration
 
-Declarative macOS system configuration using Nix Flakes, [nix-darwin](https://github.com/nix-darwin/nix-darwin), and [nix-homebrew](https://github.com/zhaofengli/nix-homebrew).
-
-This directory manages system packages, macOS defaults, and Homebrew casks and formulae declaratively.
+Declarative system and user environment configuration using Nix Flakes:
+- **macOS (`nix/mac/`):** [nix-darwin](https://github.com/nix-darwin/nix-darwin) + [nix-homebrew](https://github.com/zhaofengli/nix-homebrew)
+- **Linux (`nix/linux/`):** [Home Manager](https://github.com/nix-community/home-manager) + [nix-flatpak](https://github.com/gmodena/nix-flatpak)
+- **Shared (`nix/shared/`):** Cross-platform CLI packages and assets
 
 ## Profiles
 
-| Profile | Target User | Configuration |
-| --- | --- | --- |
-| `macbook-personal` | `Artyom` | [personal/default.nix](personal/default.nix) + [shared.nix](shared.nix) |
-| `macbook-work` | `artem` | [work/default.nix](work/default.nix) + [shared.nix](shared.nix) |
+| Profile | Platform | Target User | Configuration |
+| --- | --- | --- | --- |
+| `macbook-personal` | `aarch64-darwin` | `Artyom` | [mac/personal/default.nix](mac/personal/default.nix) + [mac/shared.nix](mac/shared.nix) |
+| `macbook-work` | `aarch64-darwin` | `artem` | [mac/work/default.nix](mac/work/default.nix) + [mac/shared.nix](mac/shared.nix) |
+| `linux` | `x86_64-linux` | `artem` | [linux/default.nix](linux/default.nix) |
 
-## Initial Setup On A New Mac
+## Initial Setup
 
-### 1. Install Command Line Tools & Nix
+### 1. Install Nix (Determinate Systems Installer)
 
-Install Apple Command Line Tools (provides `git` and core developer tools):
-
-```bash
-xcode-select --install
-```
-
-Install Nix using the Determinate Systems installer:
+On macOS (after `xcode-select --install`) and Linux (including `ostree` + SELinux distros like Fedora Silverblue):
 
 ```bash
 curl --proto '=https' --tlsv1.2 -sSf -L https://install.determinate.systems/nix | sh -s -- install
 ```
 
-Restart your terminal or open a new shell session so the `nix` command is in your `PATH`.
+Restart your terminal or open a new shell session so `nix` is in `PATH`.
 
-### 2. Bootstrap nix-darwin
+### 2. Bootstrap Profile
 
-Run the initial `darwin-rebuild` command for your profile:
-
-For personal:
+#### macOS (`nix-darwin`)
 
 ```bash
+# Personal:
 nix run nix-darwin/master#darwin-rebuild -- switch --flake ~/dotfiles/nix#macbook-personal
+
+# Work:
+nix run nix-darwin/master#darwin-rebuild -- switch --flake ~/dotfiles/nix#macbook-work
 ```
 
-For work:
+#### Linux (`home-manager` + `nix-flatpak`)
 
 ```bash
-nix run nix-darwin/master#darwin-rebuild -- switch --flake ~/dotfiles/nix#macbook-work
+nix run home-manager/master -- switch --flake ~/dotfiles/nix#linux
 ```
 
 ---
 
 ## Daily Workflow & Commands
 
-You can run workflows using `mise` tasks from anywhere in `~/dotfiles`, use the `darwin-switch` shell helper, or execute `darwin-rebuild` directly:
-
-### Applying Changes
-
-After modifying any `.nix` files:
+`mise` automatically detects macOS vs. Linux via `.miserc.toml` (`auto_env = true`):
 
 ```bash
-# Personal profile (via mise, shell helper, or direct command)
+# macOS
 mise nix:personal
-# or: darwin-switch personal
-# or: sudo -H darwin-rebuild switch --flake ~/dotfiles/nix#macbook-personal
-
-# Work profile (via mise, shell helper, or direct command)
 mise nix:work
-# or: darwin-switch work
-# or: sudo -H darwin-rebuild switch --flake ~/dotfiles/nix#macbook-work
-```
 
-### Checking Configuration
+# Linux
+mise nix:linux
 
-Verify flake evaluation and module definitions without activating changes:
-
-```bash
-mise nix:check
-# or: nix flake check ~/dotfiles/nix
-
-# To build the system derivation without activating:
-mise nix:build
-# or: darwin-rebuild build --flake ~/dotfiles/nix#macbook-personal
-```
-
-### Updating Flake Dependencies
-
-Update input locks in `flake.lock` (`nixpkgs`, `nix-darwin`, `nix-homebrew`):
-
-```bash
-mise nix:update
-# or: nix flake update --flake ~/dotfiles/nix
-```
-
-### Garbage Collection
-
-Clean up old generations and unused Nix store paths:
-
-```bash
-mise nix:gc
-# or: nix-collect-garbage -d
+# Shared
+mise nix:check    # Verify flake evaluation
+mise nix:update   # Update nix/flake.lock dependencies
+mise nix:gc       # Garbage collect old generations and store paths
 ```
 
 ---
 
 ## Directory Structure
 
-- `flake.nix`: Flake entrypoint configuring inputs and mapping profiles (`macbook-personal`, `macbook-work`) to primary users.
-- `shared.nix`: Top-level shared configuration aggregating modular components.
-- `modules/`:
-  - `theme.nix`: Visual theming (icon theme, wallpaper management, and activation).
-  - `wrappers.nix`: System application wrappers (`~/Applications`) for protected macOS apps.
-  - `icons.nix`: Custom application icon mappings.
-  - `defaults.nix`: macOS system preferences (Dock, Finder, Trackpad, Dark mode, Siri).
-  - `homebrew.nix`: Homebrew formulae and desktop application casks.
-  - `packages.nix`: Common CLI and development packages.
-  - `login-items.nix`: Declarative user login items (macOS Open at Login).
-- `personal/`: Personal profile overlay.
-  - `default.nix`: Imports personal submodules.
-  - `dock.nix`: Personal Dock persistent-apps.
-  - `homebrew.nix`: Personal Homebrew formulae, casks, and App Store apps.
-  - `packages.nix`: Personal system packages.
-  - `theme.nix`: Personal wallpaper and icon theme selection.
-  - `icons.nix`: Personal custom application icons.
-  - `login-items.nix`: Personal applications to open automatically at login.
-- `work/`: Work profile overlay.
-  - `default.nix`: Imports work submodules.
-  - `dock.nix`: Work Dock persistent-apps.
-  - `homebrew.nix`: Work Homebrew formulae and casks.
+- `flake.nix`: Cross-platform flake entrypoint (`darwinConfigurations` and `homeConfigurations`).
+- `shared/packages.nix`: CLI, shell, editor, and dev packages shared between macOS and Linux.
+- `icons/`: Custom macOS `.icns` assets (managed with `macicon`).
+- `wallpapers/`: Shared desktop wallpapers.
+- `mac/`:
+  - `shared.nix`: Shared macOS configuration aggregating `mac/modules/`.
+  - `modules/`: macOS-specific modules (`defaults.nix`, `homebrew.nix`, `icons.nix`, `login-items.nix`, `packages.nix`, `theme.nix`, `wrappers.nix`).
+  - `personal/`: Personal MacBook profile (`dock.nix`, `homebrew.nix`, `icons.nix`, `login-items.nix`, `packages.nix`, `theme.nix`).
+  - `work/`: Work MacBook profile (`dock.nix`, `homebrew.nix`, `icons.nix`, `theme.nix`).
+- `linux/`:
+  - `default.nix`: Linux Home Manager entrypoint.
+  - `modules/packages.nix`: Imports `shared/packages.nix` plus Linux clipboard/font packages.
+  - `modules/flatpak.nix`: Declarative Flathub GUI apps via `nix-flatpak`.
+  - `modules/defaults.nix`: Declarative GNOME settings via `dconf.settings`.
