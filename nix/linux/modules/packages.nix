@@ -4,6 +4,9 @@ let
 in
 {
   home.packages = sharedPackages ++ (with pkgs; [
+    # AI CLI (matches macOS homebrew cask)
+    antigravity-cli
+
     # Wayland/X11 clipboard integration for Neovim and tmux
     wl-clipboard
     xclip
