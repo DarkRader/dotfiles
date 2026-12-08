@@ -11,7 +11,7 @@ Declarative system and user environment configuration using Nix Flakes:
 | --- | --- | --- | --- |
 | `macbook-personal` | `aarch64-darwin` | `Artyom` | [mac/personal/default.nix](mac/personal/default.nix) + [mac/shared.nix](mac/shared.nix) |
 | `macbook-work` | `aarch64-darwin` | `artem` | [mac/work/default.nix](mac/work/default.nix) + [mac/shared.nix](mac/shared.nix) |
-| `linux` | `x86_64-linux` | `artem` | [linux/default.nix](linux/default.nix) |
+| `linux` | `x86_64-linux` | `darkrader` | [linux/default.nix](linux/default.nix) |
 
 ## Initial Setup
 

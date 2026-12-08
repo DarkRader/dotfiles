@@ -50,7 +50,7 @@
       modules = commonDarwinModules { inherit user home; } ++ [ profile ];
     };
 
-    mkLinux = { system ? "x86_64-linux", username ? "artem", homeDirectory ? "/home/${username}" }:
+    mkLinux = { system ? "x86_64-linux", username ? "darkrader", homeDirectory ? "/home/${username}" }:
       home-manager.lib.homeManagerConfiguration {
         pkgs = nixpkgs.legacyPackages.${system};
         extraSpecialArgs = {
@@ -80,7 +80,7 @@
     homeConfigurations."linux" =
       mkLinux {
         system = "x86_64-linux";
-        username = "artem";
+        username = "darkrader";
       };
 
     darwinPackages =
