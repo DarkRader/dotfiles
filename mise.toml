@@ -1,11 +1,10 @@
-[tools]
-"github:DarkRader/macicon" = "0.3.1"
-
 [settings.dotfiles]
 root = "~/dotfiles"
 
+# Shared dotfiles applied across macOS and Linux.
+# OS-specific dotfiles live in mise.macos.toml and mise.linux.toml
+# (auto-loaded via auto_env = true in .miserc.toml).
 [dotfiles]
-"~/.aerospace.toml" = {}
 "~/.config/alacritty/alacritty.toml" = {}
 "~/.config/gh/config.yml" = {}
 "~/.config/gh/hosts.yml" = {}
@@ -14,7 +13,6 @@ root = "~/dotfiles"
 "~/.config/starship.toml" = {}
 "~/.config/tmux/tmux.conf" = {}
 "~/.config/vicinae/shared.json" = {}
-"~/.config/vicinae/settings.json" = { source = ".config/vicinae/settings.macos.json" }
 "~/.config/zed/settings.json" = {}
 
 "~/.warp/settings.toml" = {}
@@ -24,8 +22,8 @@ root = "~/dotfiles"
 
 # Dotfiles Tasks
 [tasks.check]
-description = "Run all repository health checks (dotfiles symlinks, nix flake, git diff)"
-depends = ["dot:diff", "nix:check"]
+description = "Run all repository health checks (dotfiles symlinks, git diff)"
+depends = ["dot:diff"]
 run = "git diff --check"
 
 [tasks."dot:apply"]
@@ -47,52 +45,3 @@ run = "mise dot add -l"
 [tasks."dot:unapply"]
 description = "Remove dotfile symlinks from home directory"
 run = "mise dot unapply"
-
-# Macicon Tasks
-[tasks.icon]
-description = "Run macicon command"
-run = "macicon"
-
-[tasks."icon:sync"]
-description = "Sync and regenerate missing icons across all themes in themes.json"
-run = "macicon --sync-themes"
-
-[tasks."icon:all"]
-description = "Generate an icon across all registered themes"
-run = "macicon --all-themes"
-
-[tasks."icon:create-theme"]
-description = "Batch generate all existing icons into a new theme folder"
-run = "macicon --create-theme"
-
-[tasks."icon:preview"]
-description = "Generate an icon with a 1024x1024 PNG preview"
-run = "macicon --preview"
-
-# Nix Tasks
-[tasks."nix:personal"]
-description = "Rebuild and apply personal macOS configuration"
-run = "sudo -H darwin-rebuild switch --flake ./nix#macbook-personal"
-alias = "darwin:personal"
-
-[tasks."nix:work"]
-description = "Rebuild and apply work macOS configuration"
-run = "sudo -H darwin-rebuild switch --flake ./nix#macbook-work"
-alias = "darwin:work"
-
-[tasks."nix:check"]
-description = "Verify flake evaluation across configurations"
-run = "nix flake check ./nix"
-alias = "darwin:check"
-
-[tasks."nix:build"]
-description = "Build personal configuration without activating"
-run = "darwin-rebuild build --flake ./nix#macbook-personal"
-
-[tasks."nix:update"]
-description = "Update nix flake lockfile dependencies"
-run = "nix flake update --flake ./nix"
-
-[tasks."nix:gc"]
-description = "Clean up old generations and garbage collect nix store"
-run = "nix-collect-garbage -d"

@@ -1,0 +1,6 @@
+# Linux-specific mise configuration (auto-loaded on Linux via .miserc.toml).
+# Add Linux-only tools, dotfiles (e.g. Hyprland, Waybar, Vicinae overrides), and tasks here.
+
+[dotfiles]
+# Use shared Vicinae config directly until a separate settings.linux.json is added
+"~/.config/vicinae/settings.json" = { source = ".config/vicinae/shared.json" }
