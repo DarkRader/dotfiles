@@ -16,7 +16,11 @@ WHITE='\033[0;36m'
 CEND='\033[0m' # No color (default text color)
 
 # Vars
-EDITOR="nvim"
+if command -v nvim >/dev/null 2>&1; then
+  export EDITOR="nvim"
+else
+  export EDITOR="vi"
+fi
 
 # ZSH Settings
 ZSH_COLORIZE_TOOL="pygmentize"
@@ -25,12 +29,6 @@ export ZSH="$HOME/.oh-my-zsh"
 
 # PLUGINS
 plugins=(git colorize colored-man-pages zsh-syntax-highlighting command-not-found)
-
-# The old Intel Homebrew completion path may remain after migrating Homebrew
-# to Nix. Keep it out of fpath unless its brew completion file exists.
-if [[ ! -f /usr/local/share/zsh/site-functions/_brew ]]; then
-  fpath=(${fpath:#/usr/local/share/zsh/site-functions})
-fi
 
 # Running Oh My Zsh
 [[ -f "$ZSH/oh-my-zsh.sh" ]] && source "$ZSH/oh-my-zsh.sh"
@@ -42,10 +40,10 @@ echo
 [[ -f ~/.zsh/darwin-switch.zsh ]] && source ~/.zsh/darwin-switch.zsh
 
 # Load Starship
-eval "$(starship init zsh)"
+command -v starship >/dev/null 2>&1 && eval "$(starship init zsh)"
 
 #Load Mise
-eval "$(mise activate zsh)"
+command -v mise >/dev/null 2>&1 && eval "$(mise activate zsh)"
 
 # ---------------------------------------------------------------------------------------
 # --------------E-N-D---Z-S-H---C-O-N-F-I-G----------------------------------------------
