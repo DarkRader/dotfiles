@@ -84,6 +84,7 @@
       mkLinux {
         system = "x86_64-linux";
         username = "darkrader";
+        homeDirectory = "/var/home/darkrader";
       };
 
     darwinPackages =

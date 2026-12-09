@@ -25,10 +25,31 @@ fi
 # ZSH Settings
 ZSH_COLORIZE_TOOL="pygmentize"
 ZSH_DISABLE_COMPFIX="true"
-export ZSH="$HOME/.oh-my-zsh"
+if [[ -f "$HOME/.oh-my-zsh/oh-my-zsh.sh" ]]; then
+  export ZSH="$HOME/.oh-my-zsh"
+elif [[ -f "$HOME/.nix-profile/share/oh-my-zsh/oh-my-zsh.sh" ]]; then
+  export ZSH="$HOME/.nix-profile/share/oh-my-zsh"
+elif [[ -f "/run/current-system/sw/share/oh-my-zsh/oh-my-zsh.sh" ]]; then
+  export ZSH="/run/current-system/sw/share/oh-my-zsh"
+else
+  export ZSH="$HOME/.oh-my-zsh"
+fi
+
+# Nix-installed Oh My Zsh lives in the read-only /nix/store
+if [[ -d "$ZSH" && ! -w "$ZSH" ]]; then
+  export DISABLE_AUTO_UPDATE="true"
+  export ZSH_CACHE_DIR="${XDG_CACHE_HOME:-$HOME/.cache}/oh-my-zsh"
+  mkdir -p "$ZSH_CACHE_DIR/completions"
+fi
 
 # PLUGINS
-plugins=(git colorize colored-man-pages zsh-syntax-highlighting command-not-found)
+plugins=(git colorize colored-man-pages)
+if [[ -d "$ZSH/plugins/zsh-syntax-highlighting" || -d "${ZSH_CUSTOM:-$ZSH/custom}/plugins/zsh-syntax-highlighting" ]]; then
+  plugins+=(zsh-syntax-highlighting)
+fi
+if [[ -x /usr/lib/command-not-found ]] || command -v command-not-found >/dev/null 2>&1 || [[ "$OSTYPE" == darwin* ]]; then
+  plugins+=(command-not-found)
+fi
 
 # Running Oh My Zsh
 [[ -f "$ZSH/oh-my-zsh.sh" ]] && source "$ZSH/oh-my-zsh.sh"

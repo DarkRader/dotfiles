@@ -17,9 +17,10 @@ OS-specific overrides (`mise.macos.toml` / `mise.linux.toml`) via `.miserc.toml`
   belong outside the repository.
 
 Managed configurations include `.config/` (Alacritty, tmux, Neovim/LazyVim,
-Zed, Starship, Vicinae `shared.json` + `settings.macos.json`, GitHub CLI,
-OpenLogi), `.zsh/` (`aliases.zsh`, `macos.zsh`, `linux.zsh`), `.zshrc`,
-`.aerospace.toml` (macOS-only), and `.warp/` (preserved for reference).
+Zed, Starship, Vicinae `shared.json` + `settings.macos.json` with Linux mapping
+`settings.json` to `shared.json`, GitHub CLI, OpenLogi), `.zsh/` (`aliases.zsh`,
+`macos.zsh`, `linux.zsh`), `.zshrc`, `.aerospace.toml` (macOS-only), and
+`.warp/` (preserved for reference).
 `nix/` and `raycast/` remain versioned in Git but are intentionally excluded
 from `[dotfiles]` in `mise`: Nix is managed declaratively via `nix-darwin`
 (macOS) and Home Manager + `nix-flatpak` (Linux), and Raycast is
@@ -52,17 +53,21 @@ mise dot apply
 ### Linux (`home-manager` + `nix-flatpak`)
 
 ```bash
-# 1. Install Nix (Determinate Systems installer supports standard Linux, ostree, & SELinux)
+# 1. Install Zsh if not pre-installed (e.g. Fedora Silverblue)
+# rpm-ostree install zsh   # then reboot and run: chsh -s /usr/bin/zsh
+
+# 2. Install Nix (Determinate Systems installer supports standard Linux, ostree, & SELinux)
 curl --proto '=https' --tlsv1.2 -sSf -L https://install.determinate.systems/nix | sh -s -- install
 
-# 2. Clone the repository
+# 3. Clone the repository
 git clone https://github.com/DarkRader/dotfiles ~/dotfiles
 cd ~/dotfiles
 
-# 3. Bootstrap Home Manager + Flatpaks
+# 4. Bootstrap Home Manager + Flatpaks
 nix run home-manager/master -- switch --flake ~/dotfiles/nix#linux
 
-# 4. Link dotfiles with mise
+# 5. Start a new shell (or source ~/.nix-profile/etc/profile.d/hm-session-vars.sh)
+#    so mise is in PATH, then link dotfiles
 mise dot apply
 ```
 

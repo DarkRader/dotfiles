@@ -21,6 +21,7 @@ disabled = false
 Windows = ' '
 Arch = '󰣇'
 Ubuntu = ''
+Fedora = ''
 Macos = '󰀵'
 
 # ---y

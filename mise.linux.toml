@@ -4,6 +4,8 @@
 [dotfiles]
 # Use shared Vicinae config directly until a separate settings.linux.json is added
 "~/.config/vicinae/settings.json" = { source = ".config/vicinae/shared.json" }
+# Flatpak Zed resets XDG_CONFIG_HOME to ~/.var/app/dev.zed.Zed/config
+"~/.var/app/dev.zed.Zed/config/zed/settings.json" = { source = ".config/zed/settings.json" }
 
 # Home Manager Tasks (Linux)
 [tasks.check]
@@ -13,7 +15,7 @@ run = "git diff --check"
 
 [tasks."nix:linux"]
 description = "Apply Linux Home Manager and Flatpak configuration (x86_64)"
-run = "nix run home-manager/master -- switch --flake ./nix#linux"
+run = "if command -v home-manager >/dev/null 2>&1; then home-manager switch --flake ./nix#linux; else nix run home-manager/master -- switch --flake ./nix#linux; fi"
 
 [tasks."nix:check"]
 description = "Verify flake evaluation across configurations"
