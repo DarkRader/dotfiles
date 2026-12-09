@@ -6,7 +6,7 @@ import Quickshell.Io
 import Quickshell.Wayland
 
 PanelWindow {
-    id: clip
+    id: clipWin
 
     required property var shell
     required property var theme
@@ -23,11 +23,23 @@ PanelWindow {
     property var entries: []
     property string query: ""
     property int selectedIndex: 0
+    property bool dragged: false
+    property bool dragActive: false
+    property real cardX: 0
+    property real cardY: 76
+    property real dragGrabX: 0
+    property real dragGrabY: 0
+
+    Region { id: cardMask; item: clipCard }
+    Region { id: fullMask; item: clipWin.contentItem }
+    mask: Region { regions: !clipWin.visible ? [] : (clipWin.dragged && !clipWin.dragActive) ? [cardMask] : [fullMask] }
 
     onVisibleChanged: {
         if (visible) {
             query = "";
             selectedIndex = 0;
+            dragged = false;
+            dragActive = false;
             listProc.running = true;
             filterInput.forceActiveFocus();
         }
@@ -46,7 +58,6 @@ PanelWindow {
     function selectEntry(entry) {
         if (!entry) return;
         shell.closeOverlays();
-        // Decode exact entry from cliphist and copy into Wayland clipboard
         Quickshell.execDetached(["sh", "-c", "printf '%s\\n' \"$1\" | cliphist decode | wl-copy", "--", entry.raw]);
     }
 
@@ -56,7 +67,7 @@ PanelWindow {
         stdout: StdioCollector {
             onStreamFinished: {
                 const lines = text.split("\n").filter(l => l.trim().length > 0);
-                clip.entries = lines.map(line => {
+                clipWin.entries = lines.map(line => {
                     const tab = line.indexOf("\t");
                     return {
                         raw: line,
@@ -70,61 +81,131 @@ PanelWindow {
 
     Rectangle {
         anchors.fill: parent
-        color: clip.theme.backdrop
+        visible: !clipWin.dragged
+        color: clipWin.theme.backdrop
         MouseArea {
             anchors.fill: parent
-            onClicked: clip.shell.closeOverlays()
+            onClicked: clipWin.shell.closeOverlays()
         }
     }
 
     GlassCard {
-        theme: clip.theme
+        id: clipCard
+        theme: clipWin.theme
         highlighted: true
-        anchors.horizontalCenter: parent.horizontalCenter
-        anchors.top: parent.top
-        anchors.topMargin: 76
         width: Math.min(580, parent.width - 48)
         height: 480
+        x: clipWin.dragged ? clipWin.cardX : Math.round((parent.width - width) / 2)
+        y: clipWin.dragged ? clipWin.cardY : 76
 
-        MouseArea { anchors.fill: parent }
+        // Drag anywhere on the card edges/background to move & pin across the whole monitor
+        MouseArea {
+            anchors.fill: parent
+            cursorShape: clipWin.dragActive ? Qt.ClosedHandCursor : Qt.ArrowCursor
+            onPressed: mouse => {
+                const pt = mapToItem(clipWin.contentItem, mouse.x, mouse.y);
+                if (!clipWin.dragged) { clipWin.cardX = clipCard.x; clipWin.cardY = clipCard.y; }
+                clipWin.dragGrabX = pt.x - clipCard.x;
+                clipWin.dragGrabY = pt.y - clipCard.y;
+                clipWin.dragActive = true;
+            }
+            onPositionChanged: mouse => {
+                if (!pressed) return;
+                const pt = mapToItem(clipWin.contentItem, mouse.x, mouse.y);
+                clipWin.dragged = true;
+                clipWin.cardX = Math.max(12, Math.min(clipWin.width - clipCard.width - 12, pt.x - clipWin.dragGrabX));
+                clipWin.cardY = Math.max(12, Math.min(clipWin.height - clipCard.height - 12, pt.y - clipWin.dragGrabY));
+            }
+            onReleased: clipWin.dragActive = false
+            onDoubleClicked: { clipWin.dragged = false; clipWin.dragActive = false; }
+        }
 
         Column {
             anchors.fill: parent
             anchors.margins: 18
             spacing: 12
 
-            Row {
+            // Draggable header
+            Item {
                 width: parent.width
-                spacing: 10
+                height: 28
 
-                Text {
-                    text: "󰅌  Clipboard History"
-                    font.family: clip.theme.fontFamily
-                    font.pixelSize: clip.theme.titleSize
-                    font.weight: Font.DemiBold
-                    color: clip.theme.text
+                MouseArea {
+                    anchors.fill: parent
+                    anchors.rightMargin: 100
+                    cursorShape: clipWin.dragActive ? Qt.ClosedHandCursor : Qt.OpenHandCursor
+                    onPressed: mouse => {
+                        const pt = mapToItem(clipWin.contentItem, mouse.x, mouse.y);
+                        if (!clipWin.dragged) { clipWin.cardX = clipCard.x; clipWin.cardY = clipCard.y; }
+                        clipWin.dragGrabX = pt.x - clipCard.x;
+                        clipWin.dragGrabY = pt.y - clipCard.y;
+                        clipWin.dragActive = true;
+                    }
+                    onPositionChanged: mouse => {
+                        if (!pressed) return;
+                        const pt = mapToItem(clipWin.contentItem, mouse.x, mouse.y);
+                        clipWin.dragged = true;
+                        clipWin.cardX = Math.max(12, Math.min(clipWin.width - clipCard.width - 12, pt.x - clipWin.dragGrabX));
+                        clipWin.cardY = Math.max(12, Math.min(clipWin.height - clipCard.height - 12, pt.y - clipWin.dragGrabY));
+                    }
+                    onReleased: clipWin.dragActive = false
+                    onDoubleClicked: { clipWin.dragged = false; clipWin.dragActive = false; }
                 }
 
-                Item { width: parent.width - 230; height: 1 }
+                Text {
+                    anchors.left: parent.left
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: "󰅌  Clipboard History"
+                    font.family: clipWin.theme.fontFamily
+                    font.pixelSize: clipWin.theme.titleSize
+                    font.weight: Font.DemiBold
+                    color: clipWin.theme.text
+                }
 
-                Rectangle {
-                    width: 68; height: 24; radius: 12
-                    color: clearMa.containsMouse ? clip.theme.powerFillHover : clip.theme.powerFill
-                    Text {
-                        anchors.centerIn: parent
-                        text: "Clear"
-                        font.family: clip.theme.fontFamily
-                        font.pixelSize: 11
-                        color: clip.theme.red
+                Row {
+                    anchors.right: parent.right
+                    anchors.verticalCenter: parent.verticalCenter
+                    spacing: 8
+
+                    Rectangle {
+                        width: 64; height: 24; radius: 12
+                        color: clearMa.containsMouse ? clipWin.theme.powerFillHover : clipWin.theme.powerFill
+                        Text {
+                            anchors.centerIn: parent
+                            text: "Clear"
+                            font.family: clipWin.theme.fontFamily
+                            font.pixelSize: 11
+                            color: clipWin.theme.red
+                        }
+                        MouseArea {
+                            id: clearMa
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: {
+                                Quickshell.execDetached(["cliphist", "wipe"]);
+                                clipWin.entries = [];
+                            }
+                        }
                     }
-                    MouseArea {
-                        id: clearMa
-                        anchors.fill: parent
-                        hoverEnabled: true
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: {
-                            Quickshell.execDetached(["cliphist", "wipe"]);
-                            clip.entries = [];
+
+                    Rectangle {
+                        visible: clipWin.dragged
+                        width: 24; height: 24; radius: 12
+                        color: closeBtnMa.containsMouse ? clipWin.theme.buttonHover : clipWin.theme.buttonBg
+                        Text {
+                            anchors.centerIn: parent
+                            text: "✕"
+                            font.family: clipWin.theme.monoFamily
+                            font.pixelSize: 10
+                            color: clipWin.theme.text
+                        }
+                        MouseArea {
+                            id: closeBtnMa
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: clipWin.shell.closeOverlays()
                         }
                     }
                 }
@@ -133,10 +214,10 @@ PanelWindow {
             Rectangle {
                 width: parent.width
                 height: 40
-                radius: clip.theme.controlRadius
-                color: clip.theme.controlBg
+                radius: clipWin.theme.controlRadius
+                color: clipWin.theme.controlBg
                 border.width: 1
-                border.color: clip.theme.rimBorder
+                border.color: clipWin.theme.rimBorder
 
                 TextInput {
                     id: filterInput
@@ -144,76 +225,90 @@ PanelWindow {
                     anchors.leftMargin: 14
                     anchors.rightMargin: 14
                     verticalAlignment: Text.AlignVCenter
-                    font.family: clip.theme.fontFamily
-                    font.pixelSize: clip.theme.fontSize
-                    color: clip.theme.text
-                    selectionColor: clip.theme.accent
-                    selectedTextColor: clip.theme.inkOnAccent
+                    font.family: clipWin.theme.fontFamily
+                    font.pixelSize: clipWin.theme.fontSize
+                    color: clipWin.theme.text
+                    selectionColor: clipWin.theme.accent
+                    selectedTextColor: clipWin.theme.inkOnAccent
                     clip: true
-                    text: clip.query
-                    onTextChanged: { clip.query = text; clip.selectedIndex = 0; }
+                    text: clipWin.query
+                    onTextChanged: { clipWin.query = text; clipWin.selectedIndex = 0; }
 
-                    Keys.onEscapePressed: clip.shell.closeOverlays()
+                    Keys.onEscapePressed: clipWin.shell.closeOverlays()
                     Keys.onDownPressed: {
-                        if (clip.filtered.length > 0) {
-                            clip.selectedIndex = (clip.selectedIndex + 1) % clip.filtered.length;
-                            clipList.positionViewAtIndex(clip.selectedIndex, ListView.Contain);
+                        if (clipWin.filtered.length > 0) {
+                            clipWin.selectedIndex = (clipWin.selectedIndex + 1) % clipWin.filtered.length;
+                            clipList.positionViewAtIndex(clipWin.selectedIndex, ListView.Contain);
                         }
                     }
                     Keys.onUpPressed: {
-                        if (clip.filtered.length > 0) {
-                            clip.selectedIndex = (clip.selectedIndex - 1 + clip.filtered.length) % clip.filtered.length;
-                            clipList.positionViewAtIndex(clip.selectedIndex, ListView.Contain);
+                        if (clipWin.filtered.length > 0) {
+                            clipWin.selectedIndex = (clipWin.selectedIndex - 1 + clipWin.filtered.length) % clipWin.filtered.length;
+                            clipList.positionViewAtIndex(clipWin.selectedIndex, ListView.Contain);
                         }
                     }
-                    Keys.onReturnPressed: clip.selectEntry(clip.filtered[clip.selectedIndex])
-                    Keys.onEnterPressed: clip.selectEntry(clip.filtered[clip.selectedIndex])
+                    Keys.onReturnPressed: clipWin.selectEntry(clipWin.filtered[clipWin.selectedIndex])
+                    Keys.onEnterPressed: clipWin.selectEntry(clipWin.filtered[clipWin.selectedIndex])
 
                     Text {
                         anchors.fill: parent
                         verticalAlignment: Text.AlignVCenter
                         text: "Filter clipboard entries..."
                         font: parent.font
-                        color: clip.theme.muted
+                        color: clipWin.theme.muted
                         visible: parent.text.length === 0
                     }
                 }
             }
 
+            // Empty state
+            Text {
+                visible: clipWin.filtered.length === 0
+                width: parent.width
+                height: parent.height - 104
+                horizontalAlignment: Text.AlignHCenter
+                verticalAlignment: Text.AlignVCenter
+                text: "No clipboard entries"
+                font.family: clipWin.theme.fontFamily
+                font.pixelSize: clipWin.theme.fontSize
+                color: clipWin.theme.muted
+            }
+
             ListView {
                 id: clipList
+                visible: clipWin.filtered.length > 0
                 width: parent.width
-                height: parent.height - 102
+                height: parent.height - 104
                 clip: true
-                spacing: 4
-                model: clip.filtered
+                spacing: 6
+                model: clipWin.filtered
 
                 delegate: Rectangle {
                     required property var modelData
                     required property int index
-                    readonly property bool selected: index === clip.selectedIndex
+                    readonly property bool selected: index === clipWin.selectedIndex
 
                     width: clipList.width
-                    height: 42
-                    radius: clip.theme.itemRadius
+                    height: 44
+                    radius: clipWin.theme.itemRadius
                     color: selected
-                        ? clip.theme.selectedTop
+                        ? clipWin.theme.selectedTop
                         : rowMa.containsMouse
-                            ? clip.theme.buttonBg
-                            : "transparent"
-                    border.width: selected ? 1 : 0
-                    border.color: clip.theme.accentBorder
+                            ? clipWin.theme.buttonHover
+                            : clipWin.theme.controlBg
+                    border.width: 1
+                    border.color: selected ? clipWin.theme.accentBorder : clipWin.theme.rimBorder
 
                     Text {
                         anchors.fill: parent
-                        anchors.leftMargin: 12
-                        anchors.rightMargin: 12
+                        anchors.leftMargin: 14
+                        anchors.rightMargin: 14
                         verticalAlignment: Text.AlignVCenter
                         text: modelData.preview
                         elide: Text.ElideRight
-                        font.family: clip.theme.monoFamily
+                        font.family: clipWin.theme.monoFamily
                         font.pixelSize: 12
-                        color: selected ? clip.theme.accentInk : clip.theme.text
+                        color: selected ? clipWin.theme.accentInk : clipWin.theme.text
                     }
 
                     MouseArea {
@@ -221,8 +316,8 @@ PanelWindow {
                         anchors.fill: parent
                         hoverEnabled: true
                         cursorShape: Qt.PointingHandCursor
-                        onEntered: clip.selectedIndex = index
-                        onClicked: clip.selectEntry(modelData)
+                        onEntered: clipWin.selectedIndex = index
+                        onClicked: clipWin.selectEntry(modelData)
                     }
                 }
             }

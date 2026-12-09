@@ -25,6 +25,17 @@ PanelWindow {
     property string query: ""
     property int selectedIndex: 0
     property var usage: ({})
+    property bool dragged: false
+    property real cardX: 0
+    property real cardY: 76
+    property bool dragActive: false
+    property real dragGrabX: 0
+    property real dragGrabY: 0
+
+    Region { id: cardMask; item: card }
+    Region { id: fullMask; item: launcher.contentItem }
+    // Once dragged, pin the launcher where you dropped it and let clicks pass through outside
+    mask: Region { regions: !launcher.visible ? [] : (launcher.dragged && !launcher.dragActive) ? [cardMask] : [fullMask] }
 
     // Persistent app launch frequency (same pattern as ExposedCat Applications.qml)
     FileView {
@@ -63,6 +74,8 @@ PanelWindow {
         if (visible) {
             query = "";
             selectedIndex = 0;
+            dragged = false;
+            dragActive = false;
             hypr.refreshAll();
             searchInput.forceActiveFocus();
         }
@@ -204,9 +217,10 @@ PanelWindow {
         }
     }
 
-    // Soft dim backdrop
+    // Soft dim backdrop (hidden once dragged & pinned so you can see/click windows behind)
     Rectangle {
         anchors.fill: parent
+        visible: !launcher.dragged
         color: launcher.theme.backdrop
         MouseArea {
             anchors.fill: parent
@@ -214,23 +228,116 @@ PanelWindow {
         }
     }
 
-    // Floating frosted-glass launcher card
+    // Floating frosted-glass launcher card (drag top bar to move & pin anywhere on screen)
     GlassCard {
         id: card
         theme: launcher.theme
         highlighted: true
-        anchors.horizontalCenter: parent.horizontalCenter
-        anchors.top: parent.top
-        anchors.topMargin: 76
         width: Math.min(620, parent.width - 48)
-        height: Math.min(540, searchBox.height + resultsList.contentHeight + 48)
+        height: Math.min(540, dragBar.height + searchBox.height + resultsList.contentHeight + 60)
+        x: launcher.dragged ? launcher.cardX : Math.round((parent.width - width) / 2)
+        y: launcher.dragged ? launcher.cardY : 76
 
-        MouseArea { anchors.fill: parent }
+        // Drag anywhere on the launcher card background/edges to move & pin it
+        MouseArea {
+            anchors.fill: parent
+            cursorShape: launcher.dragActive ? Qt.ClosedHandCursor : Qt.ArrowCursor
+            onPressed: mouse => {
+                const pt = mapToItem(launcher.contentItem, mouse.x, mouse.y);
+                if (!launcher.dragged) {
+                    launcher.cardX = card.x;
+                    launcher.cardY = card.y;
+                }
+                launcher.dragGrabX = pt.x - card.x;
+                launcher.dragGrabY = pt.y - card.y;
+                launcher.dragActive = true;
+            }
+            onPositionChanged: mouse => {
+                if (!pressed) return;
+                const pt = mapToItem(launcher.contentItem, mouse.x, mouse.y);
+                launcher.dragged = true;
+                launcher.cardX = Math.max(12, Math.min(launcher.width - card.width - 12, pt.x - launcher.dragGrabX));
+                launcher.cardY = Math.max(12, Math.min(launcher.height - card.height - 12, pt.y - launcher.dragGrabY));
+            }
+            onReleased: launcher.dragActive = false
+            onDoubleClicked: {
+                launcher.dragged = false;
+                launcher.dragActive = false;
+            }
+        }
 
         Column {
             anchors.fill: parent
-            anchors.margins: 18
-            spacing: 12
+            anchors.leftMargin: 18
+            anchors.rightMargin: 18
+            anchors.bottomMargin: 18
+            anchors.topMargin: 8
+            spacing: 10
+
+            // Visible drag handle bar (grab to move anywhere on screen; double-click to recenter)
+            Item {
+                id: dragBar
+                width: parent.width
+                height: 22
+
+                Rectangle {
+                    anchors.centerIn: parent
+                    width: 56
+                    height: 4
+                    radius: 2
+                    color: dragMa.containsMouse || launcher.dragActive
+                        ? launcher.theme.accent : launcher.theme.rimBorder
+                }
+
+                // Close button when pinned
+                Text {
+                    visible: launcher.dragged
+                    anchors.right: parent.right
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: "✕"
+                    font.family: launcher.theme.monoFamily
+                    font.pixelSize: 11
+                    color: closeMa.containsMouse ? launcher.theme.red : launcher.theme.muted
+                    MouseArea {
+                        id: closeMa
+                        anchors.fill: parent
+                        anchors.margins: -4
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: launcher.shell.closeOverlays()
+                    }
+                }
+
+                MouseArea {
+                    id: dragMa
+                    anchors.fill: parent
+                    anchors.rightMargin: launcher.dragged ? 20 : 0
+                    hoverEnabled: true
+                    cursorShape: launcher.dragActive ? Qt.ClosedHandCursor : Qt.OpenHandCursor
+                    onPressed: mouse => {
+                        const pt = mapToItem(launcher.contentItem, mouse.x, mouse.y);
+                        if (!launcher.dragged) {
+                            launcher.cardX = card.x;
+                            launcher.cardY = card.y;
+                        }
+                        launcher.dragGrabX = pt.x - card.x;
+                        launcher.dragGrabY = pt.y - card.y;
+                        launcher.dragActive = true;
+                    }
+                    onPositionChanged: mouse => {
+                        if (!pressed) return;
+                        const pt = mapToItem(launcher.contentItem, mouse.x, mouse.y);
+                        launcher.dragged = true;
+                        launcher.cardX = Math.max(12, Math.min(launcher.width - card.width - 12, pt.x - launcher.dragGrabX));
+                        launcher.cardY = Math.max(12, Math.min(launcher.height - card.height - 12, pt.y - launcher.dragGrabY));
+                    }
+                    onReleased: launcher.dragActive = false
+                    onDoubleClicked: {
+                        launcher.dragged = false;
+                        launcher.dragActive = false;
+                    }
+                }
+            }
 
             // Search input pill
             Rectangle {
@@ -319,7 +426,7 @@ PanelWindow {
             ListView {
                 id: resultsList
                 width: parent.width
-                height: Math.max(52, parent.height - searchBox.height - 12)
+                height: Math.max(52, parent.height - dragBar.height - searchBox.height - 20)
                 clip: true
                 spacing: 4
                 model: launcher.results

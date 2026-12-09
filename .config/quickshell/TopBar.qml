@@ -15,57 +15,143 @@ PanelWindow {
     required property var notifs
 
     property bool hoverExpanded: false
-    readonly property bool expanded: hoverExpanded && shell.activeOverlay === ""
+    property bool pillDragging: false
+    property bool overviewDragging: false
+    property bool customPos: false
+    property real pillX: 0
+    property real pillY: 8
+    property real dragGrabX: 0
+    property real dragGrabY: 0
+    property real dragPressX: 0
+    property real dragPressY: 0
+
+    readonly property bool expanded: (hoverExpanded || overviewDragging) && !pillDragging && shell.activeOverlay === ""
 
     visible: shell.barVisible && (!hypr.isFullscreen || expanded || shell.activeOverlay !== "")
 
-    // Anchoring only top keeps the layer surface tightly sized around the pill/overview,
-    // so clicks to the left/right of the pill pass through directly to windows underneath.
+    // Full-screen overlay layer with a tight Wayland input mask:
+    // everything outside the pill/Control Center is 100% click-through,
+    // while letting you drag the pill/Control Center anywhere (X and Y) across the monitor.
     anchors {
         top: true
-    }
-
-    margins {
-        top: theme.barTopMargin
+        bottom: true
+        left: true
+        right: true
     }
 
     exclusiveZone: 0
     color: "transparent"
-    implicitWidth: expanded ? 548 : Math.max(320, compactRow.implicitWidth + 32)
-    implicitHeight: expanded ? (overviewCol.implicitHeight + 38) : (theme.barHeight + 4)
 
     WlrLayershell.namespace: "darkrader-bar"
     WlrLayershell.layer: WlrLayer.Top
 
-    Timer {
-        id: collapseTimer
-        interval: 280
-        onTriggered: bar.hoverExpanded = false
+    Region { id: compactMask; item: compactPill }
+    Region { id: overviewMask; item: overviewCard }
+    mask: Region { regions: bar.expanded ? [overviewMask] : [compactMask] }
+
+    function clampedX(itemWidth) {
+        const raw = bar.customPos ? bar.pillX : Math.round((bar.width - itemWidth) / 2);
+        return Math.max(12, Math.min(bar.width - itemWidth - 12, raw));
     }
 
-    HoverHandler {
-        id: pillHover
-        onHoveredChanged: {
-            if (hovered) {
-                collapseTimer.stop();
+    function clampedY(itemHeight) {
+        const raw = bar.customPos ? bar.pillY : bar.theme.barTopMargin;
+        return Math.max(8, Math.min(bar.height - itemHeight - 12, raw));
+    }
+
+    function resetPosition() {
+        bar.pillDragging = false;
+        bar.overviewDragging = false;
+        bar.customPos = false;
+        bar.pillY = bar.theme.barTopMargin;
+    }
+
+    // Hover-intent delay (220ms) so brushing past the pill never pops up accidentally
+    Timer {
+        id: expandTimer
+        interval: 220
+        onTriggered: {
+            if (compactHover.hovered && !bar.pillDragging && bar.shell.activeOverlay === "") {
                 bar.sys.refreshControls();
                 bar.hoverExpanded = true;
-            } else {
-                collapseTimer.restart();
             }
         }
     }
 
-    // --- Compact Top Pill (shown when not expanded) ---
+    Timer {
+        id: collapseTimer
+        interval: 260
+        onTriggered: {
+            if (!compactHover.hovered && !overviewHover.hovered && !bar.overviewDragging) {
+                bar.hoverExpanded = false;
+            }
+        }
+    }
+
+    // --- Compact Top Pill (drag anywhere on the monitor; double-click to reset top-center) ---
     GlassCard {
         id: compactPill
         visible: !bar.expanded
         theme: bar.theme
         compact: true
-        anchors.horizontalCenter: parent.horizontalCenter
-        anchors.top: parent.top
+        x: bar.clampedX(width)
+        y: bar.clampedY(height)
         height: bar.theme.barHeight
         width: compactRow.implicitWidth + 26
+
+        HoverHandler {
+            id: compactHover
+            onHoveredChanged: {
+                if (hovered) {
+                    collapseTimer.stop();
+                    expandTimer.restart();
+                } else {
+                    expandTimer.stop();
+                    collapseTimer.restart();
+                }
+            }
+        }
+
+        // Drag anywhere on the pill to move it freely across the whole monitor (double-click to re-center)
+        MouseArea {
+            anchors.fill: parent
+            acceptedButtons: Qt.LeftButton
+            cursorShape: bar.pillDragging ? Qt.ClosedHandCursor : Qt.OpenHandCursor
+            onPressed: mouse => {
+                expandTimer.stop();
+                const pt = mapToItem(bar.contentItem, mouse.x, mouse.y);
+                bar.dragPressX = pt.x;
+                bar.dragPressY = pt.y;
+                if (!bar.customPos) {
+                    bar.pillX = compactPill.x;
+                    bar.pillY = compactPill.y;
+                }
+                bar.dragGrabX = pt.x - compactPill.x;
+                bar.dragGrabY = pt.y - compactPill.y;
+            }
+            onPositionChanged: mouse => {
+                if (!pressed) return;
+                const pt = mapToItem(bar.contentItem, mouse.x, mouse.y);
+                if (!bar.pillDragging && (Math.abs(pt.x - bar.dragPressX) > 6 || Math.abs(pt.y - bar.dragPressY) > 6)) {
+                    bar.pillDragging = true;
+                    bar.hoverExpanded = false;
+                }
+                if (bar.pillDragging) {
+                    bar.customPos = true;
+                    bar.pillX = Math.max(12, Math.min(bar.width - compactPill.width - 12, pt.x - bar.dragGrabX));
+                    bar.pillY = Math.max(8, Math.min(bar.height - compactPill.height - 12, pt.y - bar.dragGrabY));
+                }
+            }
+            onReleased: {
+                if (bar.pillDragging) {
+                    bar.pillDragging = false;
+                } else {
+                    bar.sys.refreshControls();
+                    bar.hoverExpanded = !bar.hoverExpanded;
+                }
+            }
+            onDoubleClicked: bar.resetPosition()
+        }
 
         Row {
             id: compactRow
@@ -222,23 +308,103 @@ PanelWindow {
         }
     }
 
-    // --- Expanded Control Center Overview (ExposedCat PillOverview style) ---
+    // --- Expanded Control Center Overview (drag anywhere on the monitor; double-click to reset top-center) ---
     GlassCard {
         id: overviewCard
         visible: bar.expanded
         theme: bar.theme
-        anchors.horizontalCenter: parent.horizontalCenter
-        anchors.top: parent.top
+        x: bar.clampedX(width)
+        y: bar.clampedY(height)
         width: 536
-        height: overviewCol.implicitHeight + 32
+        height: overviewCol.implicitHeight + 28
+
+        HoverHandler {
+            id: overviewHover
+            onHoveredChanged: {
+                if (hovered) collapseTimer.stop();
+                else collapseTimer.restart();
+            }
+        }
+
+        // Drag anywhere on the Control Center background to move it freely across the whole monitor
+        MouseArea {
+            anchors.fill: parent
+            acceptedButtons: Qt.LeftButton
+            cursorShape: bar.overviewDragging ? Qt.ClosedHandCursor : Qt.ArrowCursor
+            onPressed: mouse => {
+                collapseTimer.stop();
+                const pt = mapToItem(bar.contentItem, mouse.x, mouse.y);
+                if (!bar.customPos) {
+                    bar.pillX = overviewCard.x;
+                    bar.pillY = overviewCard.y;
+                }
+                bar.dragGrabX = pt.x - overviewCard.x;
+                bar.dragGrabY = pt.y - overviewCard.y;
+                bar.overviewDragging = true;
+            }
+            onPositionChanged: mouse => {
+                if (!pressed) return;
+                const pt = mapToItem(bar.contentItem, mouse.x, mouse.y);
+                bar.customPos = true;
+                bar.pillX = Math.max(12, Math.min(bar.width - overviewCard.width - 12, pt.x - bar.dragGrabX));
+                bar.pillY = Math.max(8, Math.min(bar.height - overviewCard.height - 12, pt.y - bar.dragGrabY));
+            }
+            onReleased: bar.overviewDragging = false
+            onDoubleClicked: bar.resetPosition()
+        }
 
         Column {
             id: overviewCol
             anchors.left: parent.left
             anchors.right: parent.right
             anchors.top: parent.top
-            anchors.margins: 16
+            anchors.leftMargin: 16
+            anchors.rightMargin: 16
+            anchors.topMargin: 8
+            anchors.bottomMargin: 16
             spacing: 12
+
+            // Visible drag handle bar (grab & drag anywhere on screen; double-click to snap back top-center)
+            Item {
+                width: parent.width
+                height: 16
+
+                Rectangle {
+                    anchors.centerIn: parent
+                    width: 56
+                    height: 4
+                    radius: 2
+                    color: ovGripMa.containsMouse || bar.overviewDragging
+                        ? bar.theme.accent : bar.theme.rimBorder
+                }
+
+                MouseArea {
+                    id: ovGripMa
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    cursorShape: bar.overviewDragging ? Qt.ClosedHandCursor : Qt.OpenHandCursor
+                    onPressed: mouse => {
+                        collapseTimer.stop();
+                        const pt = mapToItem(bar.contentItem, mouse.x, mouse.y);
+                        if (!bar.customPos) {
+                            bar.pillX = overviewCard.x;
+                            bar.pillY = overviewCard.y;
+                        }
+                        bar.dragGrabX = pt.x - overviewCard.x;
+                        bar.dragGrabY = pt.y - overviewCard.y;
+                        bar.overviewDragging = true;
+                    }
+                    onPositionChanged: mouse => {
+                        if (!pressed) return;
+                        const pt = mapToItem(bar.contentItem, mouse.x, mouse.y);
+                        bar.customPos = true;
+                        bar.pillX = Math.max(12, Math.min(bar.width - overviewCard.width - 12, pt.x - bar.dragGrabX));
+                        bar.pillY = Math.max(8, Math.min(bar.height - overviewCard.height - 12, pt.y - bar.dragGrabY));
+                    }
+                    onReleased: bar.overviewDragging = false
+                    onDoubleClicked: bar.resetPosition()
+                }
+            }
 
             // Top row: Left Hero Stats/Date Tile + Right 2x3 Quick Controls Grid
             Row {
