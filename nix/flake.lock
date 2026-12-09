@@ -1,5 +1,21 @@
 {
   "nodes": {
+    "brevlada": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1796160816,
+        "narHash": "sha256-04JnLCjO9g5hV7Q1bCYi7S4DGb3WVe02WNRITv1ip3U=",
+        "owner": "ExposedCat",
+        "repo": "brevlada",
+        "rev": "5efe3bd020d94a7ef4f15778cfda6426677826ed",
+        "type": "github"
+      },
+      "original": {
+        "owner": "ExposedCat",
+        "repo": "brevlada",
+        "type": "github"
+      }
+    },
     "brew-src": {
       "flake": false,
       "locked": {
@@ -302,6 +318,7 @@
     },
     "root": {
       "inputs": {
+        "brevlada": "brevlada",
         "darwin-custom-icons": "darwin-custom-icons",
         "home-manager": "home-manager",
         "mac-app-util": "mac-app-util",

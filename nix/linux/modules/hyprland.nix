@@ -93,8 +93,11 @@ in
     Service = {
       Environment = [
         "QT_QUICK_BACKEND=software"
+        "PATH=${homeDirectory}/.nix-profile/bin:${homeDirectory}/.local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin"
       ];
       ExecStart = "${pkgs.quickshell}/bin/quickshell -p ${quickshellEntry}";
+      # Only stop quickshell itself on restart — never kill apps launched from Launcher
+      KillMode = "process";
       Restart = "on-failure";
       RestartSec = 2;
     };

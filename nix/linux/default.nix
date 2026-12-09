@@ -6,6 +6,7 @@
     ./modules/defaults.nix
     ./modules/hyprland.nix
     ./modules/helium.nix
+    ./modules/brevlada.nix
   ];
 
   home = {

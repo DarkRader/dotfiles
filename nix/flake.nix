@@ -14,9 +14,13 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
     nix-flatpak.url = "github:gmodena/nix-flatpak";
+    brevlada = {
+      url = "github:ExposedCat/brevlada";
+      flake = false;
+    };
   };
 
-  outputs = { self, nixpkgs, nix-darwin, nix-homebrew, darwin-custom-icons, mac-app-util, home-manager, nix-flatpak, ... }:
+  outputs = { self, nixpkgs, nix-darwin, nix-homebrew, darwin-custom-icons, mac-app-util, home-manager, nix-flatpak, brevlada, ... }:
   let
     commonDarwinModules = { user, home ? "/Users/${user}" }: [
       ./mac/shared.nix
@@ -57,7 +61,7 @@
           config.allowUnfree = true;
         };
         extraSpecialArgs = {
-          inherit username homeDirectory;
+          inherit username homeDirectory brevlada;
         };
         modules = [
           nix-flatpak.homeManagerModules.nix-flatpak
