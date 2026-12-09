@@ -39,6 +39,14 @@ nix run nix-darwin/master#darwin-rebuild -- switch --flake ~/dotfiles/nix#macboo
 
 #### Linux (`home-manager` + `nix-flatpak`)
 
+> **Host OS layer (non-declarative, Fedora Silverblue):** `zsh`, `alacritty`,
+> `hyprland`, `uwsm`, and `xdg-desktop-portal-hyprland` are layered via
+> `rpm-ostree` (using the `sdegler/hyprland` Fedora 45 COPR) rather than Home
+> Manager so login shells, GDM sessions, Mesa/DRM, and portals stay native.
+> See the root [README.md](../README.md#linux-home-manager--nix-flatpak-on-fedora-silverblue)
+> for the exact commands. The `linux` profile also sets
+> `homeDirectory = "/var/home/darkrader"` in `flake.nix` for Fedora Atomic.
+
 ```bash
 nix run home-manager/master -- switch --flake ~/dotfiles/nix#linux
 ```

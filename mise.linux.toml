@@ -2,6 +2,8 @@
 # Add Linux-only tools, dotfiles (e.g. Hyprland, Waybar, Vicinae overrides), and tasks here.
 
 [dotfiles]
+# Hyprland 0.57+ modular Lua configuration (Linux-only)
+"~/.config/hypr" = {}
 # Use shared Vicinae config directly until a separate settings.linux.json is added
 "~/.config/vicinae/settings.json" = { source = ".config/vicinae/shared.json" }
 # Flatpak Zed resets XDG_CONFIG_HOME to ~/.var/app/dev.zed.Zed/config
