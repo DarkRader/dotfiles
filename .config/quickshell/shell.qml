@@ -7,7 +7,7 @@ ShellRoot {
     id: root
 
     property bool barVisible: true
-    property string activeOverlay: "" // "", "launcher", "overview", "clipboard", "notifications", "power"
+    property string activeOverlay: "" // "", "launcher", "overview", "clipboard", "bluetooth", "notifications", "power"
 
     readonly property alias clock: systemClock
 
@@ -62,10 +62,46 @@ ShellRoot {
         function toggleLauncher() { root.toggleOverlay("launcher"); }
         function toggleOverview() { root.toggleOverlay("overview"); }
         function toggleClipboard() { root.toggleOverlay("clipboard"); }
+        function toggleBluetooth() { root.toggleOverlay("bluetooth"); }
         function toggleNotifications() { root.toggleOverlay("notifications"); }
         function togglePower() { root.toggleOverlay("power"); }
-        function toggleBar() { root.barVisible = !root.barVisible; }
+        function toggleControlCenter() { topBar.togglePinned(); }
+        function toggleBar() {
+            root.barVisible = !root.barVisible;
+            if (!root.barVisible) {
+                topBar.pinnedExpanded = false;
+                topBar.hoverExpanded = false;
+            }
+        }
         function close() { root.closeOverlays(); }
+
+        // Media controls:
+        // - Super+Ctrl+N -> top Now Playing card with album art & track info
+        // - Play/Pause, Next, Previous, Seek -> bottom Raycast/Vicinae-style compact toast
+        function mediaNowPlaying() {
+            osd.showNowPlaying(sys.mediaPlaying ? "Now Playing" : "Paused");
+        }
+        function mediaPlayPause() {
+            const wasPlaying = sys.mediaPlaying;
+            sys.mediaToggle();
+            osd.showToast(wasPlaying ? "󰏤" : "󰐊", wasPlaying ? "Paused" : "Playing");
+        }
+        function mediaNext() {
+            sys.mediaNext();
+            osd.showToast("󰒭", "Next Track");
+        }
+        function mediaPrev() {
+            sys.mediaPrev();
+            osd.showToast("󰒮", "Previous Track");
+        }
+        function mediaSeekForward() {
+            sys.mediaSeek(10);
+            osd.showToast("󰵱", "Forward 10s");
+        }
+        function mediaSeekBackward() {
+            sys.mediaSeek(-10);
+            osd.showToast("󰴪", "Rewind 10s");
+        }
     }
 
     Theme { id: theme }
@@ -80,6 +116,7 @@ ShellRoot {
     }
 
     TopBar {
+        id: topBar
         shell: root
         theme: theme
         hypr: hypr
@@ -102,6 +139,17 @@ ShellRoot {
     ClipboardPane {
         shell: root
         theme: theme
+    }
+
+    BluetoothPane {
+        shell: root
+        theme: theme
+    }
+
+    OsdPopup {
+        id: osd
+        theme: theme
+        sys: sys
     }
 
     PowerMenu {

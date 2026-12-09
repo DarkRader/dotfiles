@@ -15,6 +15,7 @@ PanelWindow {
     required property var notifs
 
     property bool hoverExpanded: false
+    property bool pinnedExpanded: false
     property bool pillDragging: false
     property bool overviewDragging: false
     property bool customPos: false
@@ -25,9 +26,22 @@ PanelWindow {
     property real dragPressX: 0
     property real dragPressY: 0
 
-    readonly property bool expanded: (hoverExpanded || overviewDragging) && !pillDragging && shell.activeOverlay === ""
+    readonly property bool expanded: (hoverExpanded || pinnedExpanded || overviewDragging) && !pillDragging && shell.activeOverlay === ""
 
-    visible: shell.barVisible && (!hypr.isFullscreen || expanded || shell.activeOverlay !== "")
+    function togglePinned() {
+        if (pinnedExpanded) {
+            pinnedExpanded = false;
+            hoverExpanded = false;
+        } else {
+            shell.closeOverlays();
+            sys.refreshControls();
+            pinnedExpanded = true;
+        }
+    }
+
+    // Show even when the compact bar is hidden (Super+Ctrl+Shift+F) or in fullscreen if pinned via Super+D;
+    // pressing Super+D again returns cleanly to the hidden state.
+    visible: pinnedExpanded || (shell.barVisible && (!hypr.isFullscreen || expanded || shell.activeOverlay !== ""))
 
     // Full-screen overlay layer with a tight Wayland input mask:
     // everything outside the pill/Control Center is 100% click-through,
@@ -82,7 +96,7 @@ PanelWindow {
         id: collapseTimer
         interval: 260
         onTriggered: {
-            if (!compactHover.hovered && !overviewHover.hovered && !bar.overviewDragging) {
+            if (!compactHover.hovered && !overviewHover.hovered && !bar.overviewDragging && !bar.pinnedExpanded) {
                 bar.hoverExpanded = false;
             }
         }
@@ -208,36 +222,13 @@ PanelWindow {
                 color: bar.theme.rimBorder
             }
 
-            // Media indicator when playing
-            Row {
-                visible: bar.sys.mediaPlaying
-                spacing: 5
-                anchors.verticalCenter: parent.verticalCenter
-
-                Text {
-                    text: "󰎈"
-                    font.family: bar.theme.monoFamily
-                    font.pixelSize: 12
-                    color: bar.theme.accent
-                }
-
-                Text {
-                    text: bar.sys.mediaTitle
-                    width: Math.min(implicitWidth, 120)
-                    elide: Text.ElideRight
-                    font.family: bar.theme.fontFamily
-                    font.pixelSize: bar.theme.smallSize
-                    color: bar.theme.secondary
-                }
-            }
-
-            // Clock
+            // Clock (time only, compact)
             Text {
                 anchors.verticalCenter: parent.verticalCenter
-                text: Qt.formatDateTime(bar.shell.clock.date, "ddd dd MMM  HH:mm")
-                font.family: bar.theme.fontFamily
-                font.pixelSize: bar.theme.fontSize
-                font.weight: Font.Medium
+                text: Qt.formatDateTime(bar.shell.clock.date, "HH:mm")
+                font.family: bar.theme.monoFamily
+                font.pixelSize: 12
+                font.bold: true
                 color: bar.theme.text
             }
 
@@ -279,17 +270,6 @@ PanelWindow {
                     font.bold: true
                     color: bar.theme.accentInk
                 }
-            }
-
-            // Volume
-            Text {
-                anchors.verticalCenter: parent.verticalCenter
-                text: bar.sys.audioMuted
-                    ? "󰖁"
-                    : "󰕾 " + Math.round(bar.sys.audioVolume * 100) + "%"
-                font.family: bar.theme.monoFamily
-                font.pixelSize: bar.theme.smallSize
-                color: bar.sys.audioMuted ? bar.theme.red : bar.theme.secondary
             }
 
             // Battery (if laptop battery present)
@@ -374,7 +354,7 @@ PanelWindow {
                     width: 56
                     height: 4
                     radius: 2
-                    color: ovGripMa.containsMouse || bar.overviewDragging
+                    color: ovGripMa.containsMouse || bar.overviewDragging || bar.pinnedExpanded
                         ? bar.theme.accent : bar.theme.rimBorder
                 }
 
@@ -411,7 +391,7 @@ PanelWindow {
                 width: parent.width
                 spacing: 12
 
-                // Left Hero Tile (Date, Clock, CPU, RAM, Battery)
+                // Left Hero Tile (Compact time, CPU, RAM, Battery)
                 GlassCard {
                     theme: bar.theme
                     warmTile: true
@@ -421,24 +401,15 @@ PanelWindow {
                     Column {
                         anchors.fill: parent
                         anchors.margins: 16
-                        spacing: 6
+                        spacing: 8
 
                         Text {
                             text: Qt.formatDateTime(bar.shell.clock.date, "HH:mm")
                             font.family: bar.theme.monoFamily
-                            font.pixelSize: 28
+                            font.pixelSize: 20
                             font.bold: true
                             color: bar.theme.text
                         }
-
-                        Text {
-                            text: Qt.formatDateTime(bar.shell.clock.date, "dddd, dd MMMM")
-                            font.family: bar.theme.fontFamily
-                            font.pixelSize: bar.theme.smallSize
-                            color: bar.theme.accentInk
-                        }
-
-                        Item { width: 1; height: 4 }
 
                         Row {
                             spacing: 14
@@ -547,7 +518,7 @@ PanelWindow {
                             }
                         }
 
-                        // 2. Bluetooth toggle
+                        // 2. Bluetooth device picker (left-click opens devices; right-click toggles power)
                         Rectangle {
                             width: 56; height: 54; radius: bar.theme.controlRadius
                             color: btMa.containsMouse
@@ -563,14 +534,26 @@ PanelWindow {
                                 }
                                 Text {
                                     anchors.horizontalCenter: parent.horizontalCenter
-                                    text: "BT"
+                                    width: 48
+                                    horizontalAlignment: Text.AlignHCenter
+                                    elide: Text.ElideRight
+                                    text: bar.sys.bluetoothDevice ? bar.sys.bluetoothDevice : "BT"
                                     font.family: bar.theme.fontFamily; font.pixelSize: 9
                                     color: bar.theme.secondary
                                 }
                             }
                             MouseArea {
                                 id: btMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
-                                onClicked: bar.sys.toggleBluetooth()
+                                acceptedButtons: Qt.LeftButton | Qt.RightButton
+                                onClicked: mouse => {
+                                    if (mouse.button === Qt.RightButton) {
+                                        bar.sys.toggleBluetooth();
+                                    } else {
+                                        bar.hoverExpanded = false;
+                                        bar.pinnedExpanded = false;
+                                        bar.shell.toggleOverlay("bluetooth");
+                                    }
+                                }
                             }
                         }
 
@@ -672,7 +655,7 @@ PanelWindow {
                             }
                             MouseArea {
                                 id: pwrMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
-                                onClicked: { bar.hoverExpanded = false; bar.shell.toggleOverlay("power"); }
+                                onClicked: { bar.hoverExpanded = false; bar.pinnedExpanded = false; bar.shell.toggleOverlay("power"); }
                             }
                         }
                     }
@@ -950,6 +933,7 @@ PanelWindow {
                                 cursorShape: Qt.PointingHandCursor
                                 onClicked: {
                                     bar.hoverExpanded = false;
+                                    bar.pinnedExpanded = false;
                                     bar.shell.toggleOverlay(modelData.overlay);
                                 }
                             }

@@ -1,8 +1,9 @@
-// Live system state: CPU, RAM, Media (MPRIS), Network (nmcli), Bluetooth (bluetoothctl),
+// Live system state: CPU, RAM, Media (MPRIS), Network (nmcli), Bluetooth (Quickshell.Bluetooth),
 // Audio (PipeWire), and Battery (UPower) — zero custom daemon needed.
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import Quickshell.Bluetooth
 import Quickshell.Services.Pipewire
 import Quickshell.Services.UPower
 import Quickshell.Services.Mpris
@@ -47,10 +48,19 @@ Scope {
     readonly property string mediaTitle: mediaPlayer ? (mediaPlayer.trackTitle || mediaPlayer.identity || "Playing") : ""
     readonly property string mediaArtist: mediaPlayer ? (mediaPlayer.trackArtist || "") : ""
     readonly property string mediaArtUrl: mediaPlayer ? (mediaPlayer.trackArtUrl || "") : ""
+    readonly property string mediaPlayerName: mediaPlayer ? (mediaPlayer.identity || "") : ""
 
     function mediaToggle() { if (mediaPlayer && mediaPlayer.canTogglePlaying) mediaPlayer.togglePlaying(); }
     function mediaNext() { if (mediaPlayer && mediaPlayer.canGoNext) mediaPlayer.next(); }
     function mediaPrev() { if (mediaPlayer && mediaPlayer.canGoPrevious) mediaPlayer.previous(); }
+    function mediaSeek(seconds) {
+        if (mediaPlayer && mediaPlayer.canSeek) {
+            const nextPos = Math.max(0, (mediaPlayer.position || 0) + seconds);
+            mediaPlayer.position = mediaPlayer.length > 0 ? Math.min(mediaPlayer.length, nextPos) : nextPos;
+        } else {
+            Quickshell.execDetached(["playerctl", "position", seconds >= 0 ? (seconds + "+") : (Math.abs(seconds) + "-")]);
+        }
+    }
 
     // --- CPU & RAM (polled cleanly via /proc/stat & /proc/meminfo) ---
     property int cpuPercent: 0
@@ -64,9 +74,15 @@ Scope {
     property string networkName: ""
     property string networkType: "" // "wifi", "ethernet", ""
 
-    // --- Bluetooth (bluetoothctl) ---
-    property bool bluetoothPowered: false
-    property string bluetoothDevice: ""
+    // --- Bluetooth (native Quickshell.Bluetooth) ---
+    readonly property var btAdapter: Bluetooth.defaultAdapter
+    readonly property bool bluetoothPowered: !!(btAdapter && btAdapter.enabled)
+    readonly property var bluetoothConnectedDevices: btAdapter && btAdapter.devices
+        ? btAdapter.devices.values.filter(d => d && d.connected)
+        : []
+    readonly property string bluetoothDevice: bluetoothConnectedDevices.length > 0
+        ? (bluetoothConnectedDevices[0].name || bluetoothConnectedDevices[0].deviceName || bluetoothConnectedDevices[0].address)
+        : ""
 
     function toggleWifi() {
         Quickshell.execDetached(["nmcli", "radio", "wifi", wifiEnabled ? "off" : "on"]);
@@ -74,17 +90,14 @@ Scope {
     }
 
     function toggleBluetooth() {
-        Quickshell.execDetached(["bluetoothctl", "power", bluetoothPowered ? "off" : "on"]);
-        btDelay.restart();
+        if (btAdapter) btAdapter.enabled = !btAdapter.enabled;
     }
 
     function refreshControls() {
         if (!netProc.running) netProc.running = true;
-        if (!btProc.running) btProc.running = true;
     }
 
     Timer { id: netDelay; interval: 900; onTriggered: if (!netProc.running) netProc.running = true }
-    Timer { id: btDelay; interval: 900; onTriggered: if (!btProc.running) btProc.running = true }
 
     // Poll CPU/RAM every 3 seconds
     Timer {
@@ -152,18 +165,6 @@ Scope {
                     root.networkType = "";
                     root.networkName = "";
                 }
-            }
-        }
-    }
-
-    Process {
-        id: btProc
-        command: ["sh", "-c", "bluetoothctl show 2>/dev/null | grep -q 'Powered: yes' && echo on || echo off; bluetoothctl devices Connected 2>/dev/null | head -n 1 | cut -d' ' -f3- || true"]
-        stdout: StdioCollector {
-            onStreamFinished: {
-                const lines = text.trim().split("\n");
-                root.bluetoothPowered = (lines[0] || "").trim() === "on";
-                root.bluetoothDevice = (lines[1] || "").trim();
             }
         }
     }

@@ -96,6 +96,7 @@ PanelWindow {
     readonly property var quickCommands: [
         { id: "overview",    title: "Workspace Overview",    subtitle: "View all workspaces and windows", icon: "󰕰", action: () => shell.toggleOverlay("overview") },
         { id: "clipboard",   title: "Clipboard History",     subtitle: "Search recent clipboard entries", icon: "󰅌", action: () => shell.toggleOverlay("clipboard") },
+        { id: "bluetooth",   title: "Bluetooth Devices",     subtitle: "Scan, pair, and connect devices", icon: "󰂯", action: () => shell.toggleOverlay("bluetooth") },
         { id: "notifs",      title: "Notification Center",   subtitle: "Open notification history",       icon: "󰂚", action: () => shell.toggleOverlay("notifications") },
         { id: "screenshot",  title: "Screenshot Region",     subtitle: "Select area -> clipboard & file", icon: "󰹑", action: () => shell.screenshotRegion() },
         { id: "color",       title: "Color Picker",          subtitle: "Pick screen pixel hex color",     icon: "󰈋", action: () => shell.pickColor() },

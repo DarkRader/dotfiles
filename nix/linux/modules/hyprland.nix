@@ -14,6 +14,7 @@ in
     brightnessctl
     playerctl
     libnotify
+    bluez-tools
   ];
 
   # Declarative Hyprland wallpaper via swaybg (pure Wayland SHM, zero OpenGL/EGL dependency).
@@ -48,6 +49,27 @@ in
 
     Service = {
       ExecStart = "${pkgs.wl-clipboard}/bin/wl-paste --type text --watch ${pkgs.cliphist}/bin/cliphist store";
+      Restart = "on-failure";
+      RestartSec = 2;
+    };
+
+    Install = {
+      WantedBy = [ "graphical-session.target" ];
+    };
+  };
+
+  # BlueZ pairing agent for Hyprland (GNOME provides its own agent; Hyprland has none by default).
+  # Handles Just-Works pairing for AirPods, headphones, mice, and speakers.
+  systemd.user.services.bluetooth-agent = {
+    Unit = {
+      Description = "BlueZ pairing agent for Hyprland (bt-agent)";
+      PartOf = [ "graphical-session.target" ];
+      After = [ "graphical-session.target" ];
+      ConditionEnvironment = "HYPRLAND_INSTANCE_SIGNATURE";
+    };
+
+    Service = {
+      ExecStart = "${pkgs.bluez-tools}/bin/bt-agent --capability=NoInputNoOutput";
       Restart = "on-failure";
       RestartSec = 2;
     };
