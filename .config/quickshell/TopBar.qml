@@ -1,5 +1,5 @@
-// Floating frosted-glass top pill with hover-to-expand Control Center.
-// Automatically conceals itself when a window is fullscreen.
+// Minimal frosted-glass floating top pill (`HH:mm EN ●`) with hover / Super+D Control Center.
+// Supports 2D drag anywhere on screen, double-click to reset top-center, and pinning when bar is hidden.
 import QtQuick
 import Quickshell
 import Quickshell.Wayland
@@ -39,13 +39,15 @@ PanelWindow {
         }
     }
 
-    // Show even when the compact bar is hidden (Super+Ctrl+Shift+F) or in fullscreen if pinned via Super+D;
-    // pressing Super+D again returns cleanly to the hidden state.
+    function openOverlayFromBar(name) {
+        hoverExpanded = false;
+        pinnedExpanded = false;
+        shell.toggleOverlay(name);
+    }
+
+    // Show even when the compact bar is hidden (Super+Ctrl+Shift+F) or in fullscreen if pinned via Super+D
     visible: pinnedExpanded || (shell.barVisible && (!hypr.isFullscreen || expanded || shell.activeOverlay !== ""))
 
-    // Full-screen overlay layer with a tight Wayland input mask:
-    // everything outside the pill/Control Center is 100% click-through,
-    // while letting you drag the pill/Control Center anywhere (X and Y) across the monitor.
     anchors {
         top: true
         bottom: true
@@ -80,7 +82,7 @@ PanelWindow {
         bar.pillY = bar.theme.barTopMargin;
     }
 
-    // Hover-intent delay (220ms) so brushing past the pill never pops up accidentally
+    // 220ms hover-intent delay so brushing past the pill never pops up accidentally
     Timer {
         id: expandTimer
         interval: 220
@@ -102,7 +104,9 @@ PanelWindow {
         }
     }
 
-    // --- Compact Top Pill (drag anywhere on the monitor; double-click to reset top-center) ---
+    // =========================================================================
+    // 1. Ultra-Minimal Compact Top Pill: ( 17:06  RU  ● )
+    // =========================================================================
     GlassCard {
         id: compactPill
         visible: !bar.expanded
@@ -110,8 +114,9 @@ PanelWindow {
         compact: true
         x: bar.clampedX(width)
         y: bar.clampedY(height)
-        height: bar.theme.barHeight
-        width: compactRow.implicitWidth + 26
+        height: 30
+        radius: 15
+        width: compactRow.implicitWidth + 28
 
         HoverHandler {
             id: compactHover
@@ -126,7 +131,6 @@ PanelWindow {
             }
         }
 
-        // Drag anywhere on the pill to move it freely across the whole monitor (double-click to re-center)
         MouseArea {
             anchors.fill: parent
             acceptedButtons: Qt.LeftButton
@@ -170,133 +174,60 @@ PanelWindow {
         Row {
             id: compactRow
             anchors.centerIn: parent
-            spacing: 12
+            spacing: 9
 
-            // Dynamic workspace dots (sliding cyan active pill, soft violet occupied)
-            Row {
-                spacing: 7
-                anchors.verticalCenter: parent.verticalCenter
-
-                Repeater {
-                    model: bar.hypr.currentMonitorWorkspaces
-
-                    Item {
-                        required property var modelData
-                        readonly property bool isActive: modelData.id === bar.hypr.activeWorkspaceId
-                        readonly property bool isOccupied: modelData.windows > 0
-
-                        width: isActive ? 24 : 8
-                        height: 22
-                        anchors.verticalCenter: parent.verticalCenter
-
-                        Behavior on width {
-                            NumberAnimation { duration: 150; easing.type: Easing.InOutCubic }
-                        }
-
-                        Rectangle {
-                            anchors.centerIn: parent
-                            width: parent.width
-                            height: 7
-                            radius: 3.5
-                            color: isActive
-                                ? bar.theme.accent
-                                : isOccupied
-                                    ? bar.theme.purple
-                                    : bar.theme.dotInactive
-                            opacity: isActive ? 1.0 : (isOccupied ? 0.85 : 0.45)
-                        }
-
-                        MouseArea {
-                            anchors.fill: parent
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: bar.hypr.focusWorkspace(modelData.id)
-                        }
-                    }
-                }
-            }
-
-            // Subtle divider
-            Rectangle {
-                width: 1; height: 13
-                anchors.verticalCenter: parent.verticalCenter
-                color: bar.theme.rimBorder
-            }
-
-            // Clock (time only, compact)
+            // Crisp time only
             Text {
                 anchors.verticalCenter: parent.verticalCenter
                 text: Qt.formatDateTime(bar.shell.clock.date, "HH:mm")
-                font.family: bar.theme.monoFamily
-                font.pixelSize: 12
-                font.bold: true
+                font.family: bar.theme.fontFamily
+                font.pixelSize: 13
+                font.weight: Font.Medium
                 color: bar.theme.text
             }
 
-            // Divider
-            Rectangle {
-                width: 1; height: 13
-                anchors.verticalCenter: parent.verticalCenter
-                color: bar.theme.rimBorder
-            }
-
-            // Layout badge (EN / RU)
+            // Keyboard layout (EN / RU)
             Text {
                 anchors.verticalCenter: parent.verticalCenter
                 text: bar.hypr.keyboardLayout
-                font.family: bar.theme.monoFamily
-                font.pixelSize: bar.theme.smallSize
-                font.bold: true
-                color: bar.hypr.keyboardLayout === "RU" ? bar.theme.accent : bar.theme.secondary
+                font.family: bar.theme.fontFamily
+                font.pixelSize: 13
+                color: bar.theme.secondary
             }
 
-            // Unread notifications indicator
-            Row {
-                visible: bar.notifs.unread > 0 || bar.notifs.dnd
-                spacing: 4
+            // Minimal notification / DND status indicator
+            Rectangle {
+                visible: bar.notifs.history.length > 0 && !bar.notifs.dnd
+                width: 8
+                height: 8
+                radius: 4
                 anchors.verticalCenter: parent.verticalCenter
-
-                Text {
-                    text: bar.notifs.dnd ? "󰂛" : "󰂚"
-                    font.family: bar.theme.monoFamily
-                    font.pixelSize: 12
-                    color: bar.notifs.dnd ? bar.theme.muted : bar.theme.accent
-                }
-
-                Text {
-                    visible: !bar.notifs.dnd && bar.notifs.unread > 0
-                    text: String(bar.notifs.unread)
-                    font.family: bar.theme.monoFamily
-                    font.pixelSize: 10
-                    font.bold: true
-                    color: bar.theme.accentInk
-                }
+                color: bar.notifs.unread > 0 ? bar.theme.accent : bar.theme.secondary
             }
 
-            // Battery (if laptop battery present)
             Text {
-                visible: bar.sys.hasBattery
+                visible: bar.notifs.dnd
                 anchors.verticalCenter: parent.verticalCenter
-                text: (bar.sys.batteryCharging ? "󰂄 " : "󰁹 ") + Math.round(bar.sys.batteryPercent) + "%"
+                text: "󰂛"
                 font.family: bar.theme.monoFamily
-                font.pixelSize: bar.theme.smallSize
-                color: bar.sys.batteryPercent <= 20 && !bar.sys.batteryCharging
-                    ? bar.theme.red
-                    : bar.sys.batteryCharging
-                        ? bar.theme.green
-                        : bar.theme.secondary
+                font.pixelSize: 11
+                color: bar.theme.purple
             }
         }
     }
 
-    // --- Expanded Control Center Overview (drag anywhere on the monitor; double-click to reset top-center) ---
+    // =========================================================================
+    // 2. Minimal Expanded Control Center Popup (cyan frosted glass)
+    // =========================================================================
     GlassCard {
         id: overviewCard
         visible: bar.expanded
         theme: bar.theme
+        radius: 28
         x: bar.clampedX(width)
         y: bar.clampedY(height)
-        width: 536
-        height: overviewCol.implicitHeight + 28
+        width: 492
+        height: overviewCol.implicitHeight + 38
 
         HoverHandler {
             id: overviewHover
@@ -306,7 +237,7 @@ PanelWindow {
             }
         }
 
-        // Drag anywhere on the Control Center background to move it freely across the whole monitor
+        // Drag anywhere on the Control Center background to reposition anywhere on screen
         MouseArea {
             anchors.fill: parent
             acceptedButtons: Qt.LeftButton
@@ -338,150 +269,218 @@ PanelWindow {
             anchors.left: parent.left
             anchors.right: parent.right
             anchors.top: parent.top
-            anchors.leftMargin: 16
-            anchors.rightMargin: 16
-            anchors.topMargin: 8
-            anchors.bottomMargin: 16
-            spacing: 12
+            anchors.leftMargin: 20
+            anchors.rightMargin: 20
+            anchors.topMargin: 16
+            spacing: 14
 
-            // Visible drag handle bar (grab & drag anywhere on screen; double-click to snap back top-center)
+            // --- Header Row: Left Moon (DND) · Center Clock + Date · Right Bell (Notifications) ---
             Item {
                 width: parent.width
-                height: 16
+                height: 84
 
+                // Top-left circular button: Moon (Do Not Disturb toggle)
                 Rectangle {
-                    anchors.centerIn: parent
-                    width: 56
-                    height: 4
-                    radius: 2
-                    color: ovGripMa.containsMouse || bar.overviewDragging || bar.pinnedExpanded
-                        ? bar.theme.accent : bar.theme.rimBorder
+                    anchors.left: parent.left
+                    anchors.top: parent.top
+                    width: 44
+                    height: 44
+                    radius: 22
+                    color: dndBtnMa.containsMouse
+                        ? bar.theme.buttonHover
+                        : bar.notifs.dnd ? bar.theme.purpleFill : bar.theme.buttonBg
+                    border.width: bar.notifs.dnd ? 1 : 0
+                    border.color: bar.theme.purple
+
+                    Text {
+                        anchors.centerIn: parent
+                        text: bar.notifs.dnd ? "󰖔" : "󰖔"
+                        font.family: bar.theme.monoFamily
+                        font.pixelSize: 18
+                        color: bar.notifs.dnd ? bar.theme.purple : bar.theme.text
+                    }
+
+                    MouseArea {
+                        id: dndBtnMa
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: bar.notifs.dnd = !bar.notifs.dnd
+                    }
                 }
 
-                MouseArea {
-                    id: ovGripMa
-                    anchors.fill: parent
-                    hoverEnabled: true
-                    cursorShape: bar.overviewDragging ? Qt.ClosedHandCursor : Qt.OpenHandCursor
-                    onPressed: mouse => {
-                        collapseTimer.stop();
-                        const pt = mapToItem(bar.contentItem, mouse.x, mouse.y);
-                        if (!bar.customPos) {
-                            bar.pillX = overviewCard.x;
-                            bar.pillY = overviewCard.y;
-                        }
-                        bar.dragGrabX = pt.x - overviewCard.x;
-                        bar.dragGrabY = pt.y - overviewCard.y;
-                        bar.overviewDragging = true;
+                // Center: Large crisp Time + Date underneath (also draggable, double-click resets position)
+                Column {
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    anchors.top: parent.top
+                    spacing: 2
+
+                    Text {
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        text: Qt.formatDateTime(bar.shell.clock.date, "HH:mm")
+                        font.family: bar.theme.fontFamily
+                        font.pixelSize: 44
+                        font.weight: Font.Medium
+                        font.letterSpacing: -1.5
+                        color: bar.theme.text
                     }
-                    onPositionChanged: mouse => {
-                        if (!pressed) return;
-                        const pt = mapToItem(bar.contentItem, mouse.x, mouse.y);
-                        bar.customPos = true;
-                        bar.pillX = Math.max(12, Math.min(bar.width - overviewCard.width - 12, pt.x - bar.dragGrabX));
-                        bar.pillY = Math.max(8, Math.min(bar.height - overviewCard.height - 12, pt.y - bar.dragGrabY));
+
+                    Text {
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        text: Qt.formatDateTime(bar.shell.clock.date, "dddd, MMMM d")
+                        font.family: bar.theme.fontFamily
+                        font.pixelSize: 14
+                        color: bar.theme.secondary
                     }
-                    onReleased: bar.overviewDragging = false
-                    onDoubleClicked: bar.resetPosition()
+                }
+
+                // Top-right circular button: Bell (Notification Center)
+                Rectangle {
+                    anchors.right: parent.right
+                    anchors.top: parent.top
+                    width: 44
+                    height: 44
+                    radius: 22
+                    color: bellBtnMa.containsMouse ? bar.theme.buttonHover : bar.theme.buttonBg
+
+                    Text {
+                        anchors.centerIn: parent
+                        text: bar.notifs.dnd ? "󰂛" : "󰂚"
+                        font.family: bar.theme.monoFamily
+                        font.pixelSize: 18
+                        color: bar.notifs.unread > 0 ? bar.theme.accent : bar.theme.text
+                    }
+
+                    Rectangle {
+                        visible: bar.notifs.unread > 0
+                        width: 8
+                        height: 8
+                        radius: 4
+                        anchors.top: parent.top
+                        anchors.right: parent.right
+                        anchors.topMargin: 8
+                        anchors.rightMargin: 8
+                        color: bar.theme.accent
+                    }
+
+                    MouseArea {
+                        id: bellBtnMa
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: bar.openOverlayFromBar("notifications")
+                    }
                 }
             }
 
-            // Top row: Left Hero Stats/Date Tile + Right 2x3 Quick Controls Grid
+            // --- Middle Row: Left Weather Hero Tile + Right 2x3 Icon-Only Controls ---
             Row {
                 width: parent.width
-                spacing: 12
+                spacing: 14
 
-                // Left Hero Tile (Compact time, CPU, RAM, Battery)
+                // Left Hero Tile: Live Weather (click to refresh; shows CPU/RAM fallback while loading)
                 GlassCard {
                     theme: bar.theme
                     warmTile: true
-                    width: parent.width - controlsGridCard.width - 12
-                    height: controlsGridCard.height
+                    radius: 21
+                    width: parent.width - controlsSurface.width - 14
+                    height: controlsSurface.height
+
+                    MouseArea {
+                        anchors.fill: parent
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: bar.sys.refreshWeather()
+                    }
 
                     Column {
-                        anchors.fill: parent
+                        anchors.left: parent.left
+                        anchors.right: parent.right
+                        anchors.verticalCenter: parent.verticalCenter
                         anchors.margins: 16
-                        spacing: 8
+                        spacing: 6
 
-                        Text {
-                            text: Qt.formatDateTime(bar.shell.clock.date, "HH:mm")
-                            font.family: bar.theme.monoFamily
-                            font.pixelSize: 20
-                            font.bold: true
-                            color: bar.theme.text
+                        Item {
+                            width: parent.width
+                            height: 20
+
+                            Text {
+                                anchors.left: parent.left
+                                anchors.right: arrowGlyph.left
+                                anchors.rightMargin: 6
+                                anchors.verticalCenter: parent.verticalCenter
+                                text: bar.sys.weatherLoaded ? bar.sys.weatherCity : "Weather"
+                                elide: Text.ElideRight
+                                font.family: bar.theme.fontFamily
+                                font.pixelSize: 15
+                                font.weight: Font.Medium
+                                color: bar.theme.accentInk
+                            }
+
+                            Text {
+                                id: arrowGlyph
+                                anchors.right: parent.right
+                                anchors.verticalCenter: parent.verticalCenter
+                                text: "↗"
+                                font.family: bar.theme.fontFamily
+                                font.pixelSize: 15
+                                color: bar.theme.accentInk
+                                opacity: 0.85
+                            }
                         }
 
                         Row {
-                            spacing: 14
+                            spacing: 8
 
-                            Column {
-                                spacing: 1
-                                Text {
-                                    text: "CPU"
-                                    font.family: bar.theme.monoFamily
-                                    font.pixelSize: 9
-                                    color: bar.theme.muted
-                                }
-                                Text {
-                                    text: bar.sys.cpuPercent + "%"
-                                    font.family: bar.theme.monoFamily
-                                    font.pixelSize: 12
-                                    font.bold: true
-                                    color: bar.sys.cpuPercent > 80 ? bar.theme.red : bar.theme.text
-                                }
+                            Text {
+                                anchors.verticalCenter: parent.verticalCenter
+                                text: bar.sys.weatherGlyph
+                                font.family: bar.theme.monoFamily
+                                font.pixelSize: 28
+                                color: bar.theme.accent
                             }
 
-                            Column {
-                                spacing: 1
-                                Text {
-                                    text: "RAM"
-                                    font.family: bar.theme.monoFamily
-                                    font.pixelSize: 9
-                                    color: bar.theme.muted
-                                }
-                                Text {
-                                    text: bar.sys.ramPercent + "%"
-                                    font.family: bar.theme.monoFamily
-                                    font.pixelSize: 12
-                                    font.bold: true
-                                    color: bar.sys.ramPercent > 85 ? bar.theme.amber : bar.theme.text
-                                }
+                            Text {
+                                anchors.verticalCenter: parent.verticalCenter
+                                text: bar.sys.weatherLoaded
+                                    ? (bar.sys.weatherTemp + '<font color="' + bar.theme.accent + '">°</font>')
+                                    : "—"
+                                textFormat: Text.StyledText
+                                font.family: bar.theme.fontFamily
+                                font.pixelSize: 36
+                                font.letterSpacing: -1.0
+                                color: bar.theme.text
                             }
 
-                            Column {
-                                visible: bar.sys.hasBattery
-                                spacing: 1
-                                Text {
-                                    text: "BAT"
-                                    font.family: bar.theme.monoFamily
-                                    font.pixelSize: 9
-                                    color: bar.theme.muted
-                                }
-                                Text {
-                                    text: Math.round(bar.sys.batteryPercent) + "%"
-                                    font.family: bar.theme.monoFamily
-                                    font.pixelSize: 12
-                                    font.bold: true
-                                    color: bar.sys.batteryCharging ? bar.theme.green : bar.theme.text
-                                }
+                            Text {
+                                visible: bar.sys.weatherLoaded && bar.sys.weatherFeels.length > 0
+                                anchors.verticalCenter: parent.verticalCenter
+                                topPadding: 8
+                                text: bar.sys.weatherFeels + "°"
+                                font.family: bar.theme.fontFamily
+                                font.pixelSize: 16
+                                color: bar.theme.secondary
                             }
                         }
 
                         Text {
-                            text: bar.sys.ramUsedText
-                            font.family: bar.theme.monoFamily
-                            font.pixelSize: 10
+                            width: parent.width
+                            text: bar.sys.weatherLoaded
+                                ? bar.sys.weatherDesc
+                                : ("CPU " + bar.sys.cpuPercent + "% · RAM " + bar.sys.ramPercent + "%")
+                            elide: Text.ElideRight
+                            font.family: bar.theme.fontFamily
+                            font.pixelSize: 14
                             color: bar.theme.secondary
                         }
                     }
                 }
 
-                // Right 2x3 Quick Controls Cluster (ExposedCat PillOverview grid)
+                // Right 2x3 Pure Icon Quick Controls (no text clutter)
                 Rectangle {
-                    id: controlsGridCard
-                    width: 204
-                    height: 138
-                    radius: bar.theme.tileRadius
+                    id: controlsSurface
+                    width: 194
+                    height: 132
+                    radius: 21
                     color: bar.theme.controlBg
                     border.width: 1
                     border.color: bar.theme.rimBorder
@@ -489,258 +488,143 @@ PanelWindow {
                     Grid {
                         anchors.centerIn: parent
                         columns: 3
-                        spacing: 8
+                        spacing: 7
 
-                        // 1. Wi-Fi toggle
+                        // 1. Wi-Fi / Network toggle
                         Rectangle {
-                            width: 56; height: 54; radius: bar.theme.controlRadius
-                            color: wifiMa.containsMouse
+                            width: 54; height: 54; radius: 16
+                            color: wifiTileMa.containsMouse
                                 ? bar.theme.buttonHover
                                 : bar.sys.wifiEnabled ? bar.theme.accentFill : bar.theme.buttonBg
-                            Column {
-                                anchors.centerIn: parent; spacing: 2
-                                Text {
-                                    anchors.horizontalCenter: parent.horizontalCenter
-                                    text: bar.sys.networkType === "ethernet" ? "󰈀" : (bar.sys.wifiEnabled ? "󰤨" : "󰤭")
-                                    font.family: bar.theme.monoFamily; font.pixelSize: 16
-                                    color: bar.sys.wifiEnabled || bar.sys.networkName ? bar.theme.accentInk : bar.theme.muted
-                                }
-                                Text {
-                                    anchors.horizontalCenter: parent.horizontalCenter
-                                    text: bar.sys.networkType === "ethernet" ? "LAN" : "Wi-Fi"
-                                    font.family: bar.theme.fontFamily; font.pixelSize: 9
-                                    color: bar.theme.secondary
-                                }
+                            Text {
+                                anchors.centerIn: parent
+                                text: bar.sys.networkType === "ethernet" ? "󰈀" : (bar.sys.wifiEnabled ? "󰤨" : "󰤭")
+                                font.family: bar.theme.monoFamily
+                                font.pixelSize: 20
+                                color: bar.sys.wifiEnabled || bar.sys.networkName ? bar.theme.accentInk : bar.theme.muted
                             }
                             MouseArea {
-                                id: wifiMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
+                                id: wifiTileMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
                                 onClicked: bar.sys.toggleWifi()
                             }
                         }
 
-                        // 2. Bluetooth device picker (left-click opens devices; right-click toggles power)
+                        // 2. Sound (click = Audio Mixer, scroll = volume ±5%, right-click = mute)
                         Rectangle {
-                            width: 56; height: 54; radius: bar.theme.controlRadius
-                            color: btMa.containsMouse
+                            width: 54; height: 54; radius: 16
+                            color: soundTileMa.containsMouse
                                 ? bar.theme.buttonHover
-                                : bar.sys.bluetoothPowered ? bar.theme.accentFill : bar.theme.buttonBg
-                            Column {
-                                anchors.centerIn: parent; spacing: 2
-                                Text {
-                                    anchors.horizontalCenter: parent.horizontalCenter
-                                    text: bar.sys.bluetoothPowered ? "󰂯" : "󰂲"
-                                    font.family: bar.theme.monoFamily; font.pixelSize: 16
-                                    color: bar.sys.bluetoothPowered ? bar.theme.accentInk : bar.theme.muted
-                                }
-                                Text {
-                                    anchors.horizontalCenter: parent.horizontalCenter
-                                    width: 48
-                                    horizontalAlignment: Text.AlignHCenter
-                                    elide: Text.ElideRight
-                                    text: bar.sys.bluetoothDevice ? bar.sys.bluetoothDevice : "BT"
-                                    font.family: bar.theme.fontFamily; font.pixelSize: 9
-                                    color: bar.theme.secondary
-                                }
+                                : bar.sys.audioMuted ? bar.theme.powerFill : bar.theme.buttonBg
+                            Text {
+                                anchors.centerIn: parent
+                                text: bar.sys.audioMuted ? "󰖁" : "󰕾"
+                                font.family: bar.theme.monoFamily
+                                font.pixelSize: 20
+                                color: bar.sys.audioMuted ? bar.theme.red : bar.theme.text
                             }
                             MouseArea {
-                                id: btMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
+                                id: soundTileMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
+                                acceptedButtons: Qt.LeftButton | Qt.RightButton
+                                onClicked: mouse => {
+                                    if (mouse.button === Qt.RightButton) bar.sys.toggleAudioMute();
+                                    else bar.openOverlayFromBar("mixer");
+                                }
+                                onWheel: wheel => bar.sys.adjustAudioVolume(wheel.angleDelta.y > 0 ? 0.05 : -0.05)
+                            }
+                        }
+
+                        // 3. System Stats (click = CPU/RAM/Battery stats popup)
+                        Rectangle {
+                            width: 54; height: 54; radius: 16
+                            color: statsTileMa.containsMouse ? bar.theme.buttonHover : bar.theme.buttonBg
+                            Text {
+                                anchors.centerIn: parent
+                                text: "󰄪"
+                                font.family: bar.theme.monoFamily
+                                font.pixelSize: 20
+                                color: bar.theme.text
+                            }
+                            MouseArea {
+                                id: statsTileMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
+                                onClicked: bar.openOverlayFromBar("stats")
+                            }
+                        }
+
+                        // 4. Clipboard History (left-click = Clipboard, right-click = Region Screenshot)
+                        Rectangle {
+                            width: 54; height: 54; radius: 16
+                            color: clipTileMa.containsMouse ? bar.theme.buttonHover : bar.theme.buttonBg
+                            Text {
+                                anchors.centerIn: parent
+                                text: "󰅌"
+                                font.family: bar.theme.monoFamily
+                                font.pixelSize: 20
+                                color: bar.theme.text
+                            }
+                            MouseArea {
+                                id: clipTileMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
                                 acceptedButtons: Qt.LeftButton | Qt.RightButton
                                 onClicked: mouse => {
                                     if (mouse.button === Qt.RightButton) {
-                                        bar.sys.toggleBluetooth();
-                                    } else {
                                         bar.hoverExpanded = false;
                                         bar.pinnedExpanded = false;
-                                        bar.shell.toggleOverlay("bluetooth");
+                                        bar.shell.screenshotRegion();
+                                    } else {
+                                        bar.openOverlayFromBar("clipboard");
                                     }
                                 }
                             }
                         }
 
-                        // 3. Do Not Disturb toggle
+                        // 5. Bluetooth (left-click = Bluetooth Device Picker, right-click = toggle power)
                         Rectangle {
-                            width: 56; height: 54; radius: bar.theme.controlRadius
-                            color: dndMa.containsMouse
+                            width: 54; height: 54; radius: 16
+                            color: btTileMa.containsMouse
                                 ? bar.theme.buttonHover
-                                : bar.notifs.dnd ? bar.theme.purpleFill : bar.theme.buttonBg
-                            Column {
-                                anchors.centerIn: parent; spacing: 2
-                                Text {
-                                    anchors.horizontalCenter: parent.horizontalCenter
-                                    text: bar.notifs.dnd ? "󰂛" : "󰂚"
-                                    font.family: bar.theme.monoFamily; font.pixelSize: 16
-                                    color: bar.notifs.dnd ? bar.theme.purple : bar.theme.secondary
-                                }
-                                Text {
-                                    anchors.horizontalCenter: parent.horizontalCenter
-                                    text: "DND"
-                                    font.family: bar.theme.fontFamily; font.pixelSize: 9
-                                    color: bar.theme.secondary
-                                }
+                                : bar.sys.bluetoothPowered ? bar.theme.accentFill : bar.theme.buttonBg
+                            Text {
+                                anchors.centerIn: parent
+                                text: bar.sys.bluetoothPowered ? "󰂯" : "󰂲"
+                                font.family: bar.theme.monoFamily
+                                font.pixelSize: 20
+                                color: bar.sys.bluetoothPowered ? bar.theme.accentInk : bar.theme.muted
                             }
                             MouseArea {
-                                id: dndMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
-                                onClicked: bar.notifs.dnd = !bar.notifs.dnd
+                                id: btTileMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
+                                acceptedButtons: Qt.LeftButton | Qt.RightButton
+                                onClicked: mouse => {
+                                    if (mouse.button === Qt.RightButton) bar.sys.toggleBluetooth();
+                                    else bar.openOverlayFromBar("bluetooth");
+                                }
                             }
                         }
 
-                        // 4. Region Screenshot
+                        // 6. Power Menu (soft coral-red tint)
                         Rectangle {
-                            width: 56; height: 54; radius: bar.theme.controlRadius
-                            color: shotMa.containsMouse ? bar.theme.buttonHover : bar.theme.buttonBg
-                            Column {
-                                anchors.centerIn: parent; spacing: 2
-                                Text {
-                                    anchors.horizontalCenter: parent.horizontalCenter
-                                    text: "󰹑"
-                                    font.family: bar.theme.monoFamily; font.pixelSize: 16
-                                    color: bar.theme.text
-                                }
-                                Text {
-                                    anchors.horizontalCenter: parent.horizontalCenter
-                                    text: "Shot"
-                                    font.family: bar.theme.fontFamily; font.pixelSize: 9
-                                    color: bar.theme.secondary
-                                }
+                            width: 54; height: 54; radius: 16
+                            color: pwrTileMa.containsMouse ? bar.theme.powerFillHover : bar.theme.powerFill
+                            Text {
+                                anchors.centerIn: parent
+                                text: "⏻"
+                                font.family: bar.theme.monoFamily
+                                font.pixelSize: 20
+                                color: bar.theme.red
                             }
                             MouseArea {
-                                id: shotMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
-                                onClicked: { bar.hoverExpanded = false; bar.shell.screenshotRegion(); }
-                            }
-                        }
-
-                        // 5. Color Picker
-                        Rectangle {
-                            width: 56; height: 54; radius: bar.theme.controlRadius
-                            color: pickMa.containsMouse ? bar.theme.buttonHover : bar.theme.buttonBg
-                            Column {
-                                anchors.centerIn: parent; spacing: 2
-                                Text {
-                                    anchors.horizontalCenter: parent.horizontalCenter
-                                    text: "󰈋"
-                                    font.family: bar.theme.monoFamily; font.pixelSize: 16
-                                    color: bar.theme.text
-                                }
-                                Text {
-                                    anchors.horizontalCenter: parent.horizontalCenter
-                                    text: "Color"
-                                    font.family: bar.theme.fontFamily; font.pixelSize: 9
-                                    color: bar.theme.secondary
-                                }
-                            }
-                            MouseArea {
-                                id: pickMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
-                                onClicked: { bar.hoverExpanded = false; bar.shell.pickColor(); }
-                            }
-                        }
-
-                        // 6. Power Menu
-                        Rectangle {
-                            width: 56; height: 54; radius: bar.theme.controlRadius
-                            color: pwrMa.containsMouse ? bar.theme.powerFillHover : bar.theme.powerFill
-                            Column {
-                                anchors.centerIn: parent; spacing: 2
-                                Text {
-                                    anchors.horizontalCenter: parent.horizontalCenter
-                                    text: "⏻"
-                                    font.family: bar.theme.monoFamily; font.pixelSize: 16
-                                    color: bar.theme.red
-                                }
-                                Text {
-                                    anchors.horizontalCenter: parent.horizontalCenter
-                                    text: "Power"
-                                    font.family: bar.theme.fontFamily; font.pixelSize: 9
-                                    color: bar.theme.red
-                                }
-                            }
-                            MouseArea {
-                                id: pwrMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
-                                onClicked: { bar.hoverExpanded = false; bar.pinnedExpanded = false; bar.shell.toggleOverlay("power"); }
+                                id: pwrTileMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
+                                onClicked: bar.openOverlayFromBar("power")
                             }
                         }
                     }
                 }
             }
 
-            // Draggable Volume Slider Bar
-            Rectangle {
-                width: parent.width
-                height: 40
-                radius: bar.theme.controlRadius
-                color: bar.theme.controlBg
-                border.width: 1
-                border.color: bar.theme.rimBorder
-
-                Row {
-                    anchors.fill: parent
-                    anchors.leftMargin: 12
-                    anchors.rightMargin: 14
-                    spacing: 12
-
-                    Text {
-                        anchors.verticalCenter: parent.verticalCenter
-                        text: bar.sys.audioMuted ? "󰖁" : "󰕾"
-                        font.family: bar.theme.monoFamily
-                        font.pixelSize: 16
-                        color: bar.sys.audioMuted ? bar.theme.red : bar.theme.accent
-
-                        MouseArea {
-                            anchors.fill: parent
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: bar.sys.toggleAudioMute()
-                        }
-                    }
-
-                    // Slider track
-                    Item {
-                        id: sliderTrack
-                        width: parent.width - 78
-                        height: 24
-                        anchors.verticalCenter: parent.verticalCenter
-
-                        Rectangle {
-                            anchors.verticalCenter: parent.verticalCenter
-                            width: parent.width
-                            height: 8
-                            radius: 4
-                            color: bar.theme.sliderTrack
-
-                            Rectangle {
-                                height: parent.height
-                                width: Math.max(8, parent.width * Math.min(1, bar.sys.audioVolume))
-                                radius: 4
-                                color: bar.sys.audioMuted ? bar.theme.muted : bar.theme.accent
-                            }
-                        }
-
-                        MouseArea {
-                            anchors.fill: parent
-                            cursorShape: Qt.PointingHandCursor
-                            onPressed: mouse => bar.sys.setAudioVolume(mouse.x / width)
-                            onPositionChanged: mouse => {
-                                if (pressed) bar.sys.setAudioVolume(mouse.x / width);
-                            }
-                        }
-                    }
-
-                    Text {
-                        anchors.verticalCenter: parent.verticalCenter
-                        width: 38
-                        horizontalAlignment: Text.AlignRight
-                        text: Math.round(bar.sys.audioVolume * 100) + "%"
-                        font.family: bar.theme.monoFamily
-                        font.pixelSize: bar.theme.smallSize
-                        color: bar.theme.secondary
-                    }
-                }
-            }
-
-            // Media Player Strip (shown automatically when Spotify / browser / player is active)
+            // --- Media Player Strip (shown automatically when media is active, with live seek bar) ---
             Rectangle {
                 visible: !!bar.sys.mediaPlayer
                 width: parent.width
-                height: 54
-                radius: bar.theme.controlRadius
+                height: 82
+                radius: 21
                 color: bar.theme.controlBg
                 border.width: 1
                 border.color: bar.theme.rimBorder
@@ -751,8 +635,9 @@ PanelWindow {
                     anchors.rightMargin: 12
                     spacing: 12
 
+                    // Album Art
                     Rectangle {
-                        width: 36; height: 36; radius: 10
+                        width: 56; height: 56; radius: 13
                         anchors.verticalCenter: parent.verticalCenter
                         color: bar.theme.accentFill
                         clip: true
@@ -761,82 +646,166 @@ PanelWindow {
                             anchors.fill: parent
                             source: bar.sys.mediaArtUrl
                             fillMode: Image.PreserveAspectCrop
-                            visible: status === Image.Ready
+                            visible: status === Image.Ready && !!bar.sys.mediaArtUrl
                         }
 
                         Text {
                             anchors.centerIn: parent
                             text: "󰎈"
                             font.family: bar.theme.monoFamily
-                            font.pixelSize: 16
+                            font.pixelSize: 20
                             color: bar.theme.accent
                             visible: !bar.sys.mediaArtUrl
                         }
                     }
 
+                    // Track info + interactive seek bar
                     Column {
-                        width: parent.width - 150
+                        width: parent.width - 70
                         anchors.verticalCenter: parent.verticalCenter
-                        spacing: 1
+                        spacing: 5
 
-                        Text {
+                        // Top row: Title/Artist on left + Prev / Play-Pause / Next on right
+                        Item {
                             width: parent.width
-                            text: bar.sys.mediaTitle
-                            elide: Text.ElideRight
-                            font.family: bar.theme.fontFamily
-                            font.pixelSize: bar.theme.fontSize
-                            font.weight: Font.Medium
-                            color: bar.theme.text
+                            height: 36
+
+                            Column {
+                                anchors.left: parent.left
+                                anchors.right: mediaBtns.left
+                                anchors.rightMargin: 10
+                                anchors.verticalCenter: parent.verticalCenter
+                                spacing: 1
+
+                                Text {
+                                    width: parent.width
+                                    text: bar.sys.mediaTitle
+                                    elide: Text.ElideRight
+                                    font.family: bar.theme.fontFamily
+                                    font.pixelSize: 14
+                                    font.weight: Font.Medium
+                                    color: bar.theme.text
+                                }
+
+                                Text {
+                                    width: parent.width
+                                    text: bar.sys.mediaArtist || bar.sys.mediaPlayerName || "Media"
+                                    elide: Text.ElideRight
+                                    font.family: bar.theme.fontFamily
+                                    font.pixelSize: 12
+                                    color: bar.theme.secondary
+                                }
+                            }
+
+                            Row {
+                                id: mediaBtns
+                                anchors.right: parent.right
+                                anchors.verticalCenter: parent.verticalCenter
+                                spacing: 6
+
+                                Rectangle {
+                                    width: 28; height: 28; radius: 10
+                                    color: prevMa.containsMouse ? bar.theme.buttonHover : "transparent"
+                                    Text { anchors.centerIn: parent; text: "󰒮"; font.family: bar.theme.monoFamily; font.pixelSize: 14; color: bar.theme.text }
+                                    MouseArea { id: prevMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: bar.sys.mediaPrev() }
+                                }
+
+                                Rectangle {
+                                    width: 34; height: 34; radius: 11
+                                    color: playMa.containsMouse ? bar.theme.accentFillHover : bar.theme.accentFill
+                                    Text { anchors.centerIn: parent; text: bar.sys.mediaPlaying ? "󰏤" : "󰐊"; font.family: bar.theme.monoFamily; font.pixelSize: 15; color: bar.theme.accentInk }
+                                    MouseArea { id: playMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: bar.sys.mediaToggle() }
+                                }
+
+                                Rectangle {
+                                    width: 28; height: 28; radius: 10
+                                    color: nextMa.containsMouse ? bar.theme.buttonHover : "transparent"
+                                    Text { anchors.centerIn: parent; text: "󰒭"; font.family: bar.theme.monoFamily; font.pixelSize: 14; color: bar.theme.text }
+                                    MouseArea { id: nextMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: bar.sys.mediaNext() }
+                                }
+                            }
                         }
 
-                        Text {
+                        // Bottom row: Live Seek Bar (0:01 ━━━|━━━━━━━━ 0:08)
+                        Row {
+                            visible: bar.sys.mediaLength > 0
                             width: parent.width
-                            text: bar.sys.mediaArtist || "Media Player"
-                            elide: Text.ElideRight
-                            font.family: bar.theme.fontFamily
-                            font.pixelSize: bar.theme.smallSize
-                            color: bar.theme.secondary
-                        }
-                    }
+                            spacing: 8
 
-                    Row {
-                        anchors.verticalCenter: parent.verticalCenter
-                        spacing: 6
+                            Text {
+                                anchors.verticalCenter: parent.verticalCenter
+                                text: bar.sys.formatDuration(bar.sys.mediaPosition)
+                                font.family: bar.theme.monoFamily
+                                font.pixelSize: 11
+                                color: bar.theme.secondary
+                            }
 
-                        Rectangle {
-                            width: 28; height: 28; radius: 14
-                            color: prevMa.containsMouse ? bar.theme.buttonHover : bar.theme.buttonBg
-                            Text { anchors.centerIn: parent; text: "󰒮"; font.family: bar.theme.monoFamily; font.pixelSize: 13; color: bar.theme.text }
-                            MouseArea { id: prevMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: bar.sys.mediaPrev() }
-                        }
+                            Item {
+                                id: seekTrack
+                                width: parent.width - 78
+                                height: 16
+                                anchors.verticalCenter: parent.verticalCenter
+                                readonly property real ratio: bar.sys.mediaLength > 0
+                                    ? Math.max(0, Math.min(1, bar.sys.mediaPosition / bar.sys.mediaLength)) : 0
 
-                        Rectangle {
-                            width: 32; height: 32; radius: 16
-                            color: playMa.containsMouse ? bar.theme.accentFillHover : bar.theme.accentFill
-                            Text { anchors.centerIn: parent; text: bar.sys.mediaPlaying ? "󰏤" : "󰐊"; font.family: bar.theme.monoFamily; font.pixelSize: 15; color: bar.theme.accentInk }
-                            MouseArea { id: playMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: bar.sys.mediaToggle() }
-                        }
+                                Rectangle {
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    width: parent.width
+                                    height: 5
+                                    radius: 2.5
+                                    color: bar.theme.sliderTrack
 
-                        Rectangle {
-                            width: 28; height: 28; radius: 14
-                            color: nextMa.containsMouse ? bar.theme.buttonHover : bar.theme.buttonBg
-                            Text { anchors.centerIn: parent; text: "󰒭"; font.family: bar.theme.monoFamily; font.pixelSize: 13; color: bar.theme.text }
-                            MouseArea { id: nextMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: bar.sys.mediaNext() }
+                                    Rectangle {
+                                        height: parent.height
+                                        width: Math.max(6, parent.width * seekTrack.ratio)
+                                        radius: 2.5
+                                        color: bar.theme.accent
+                                    }
+                                }
+
+                                // Vertical pill thumb
+                                Rectangle {
+                                    width: 3
+                                    height: 12
+                                    radius: 1.5
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    x: Math.max(0, Math.min(parent.width - width, parent.width * seekTrack.ratio - width / 2))
+                                    color: bar.theme.text
+                                }
+
+                                MouseArea {
+                                    anchors.fill: parent
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: mouse => bar.sys.mediaSeekTo((mouse.x / width) * bar.sys.mediaLength)
+                                    onPositionChanged: mouse => {
+                                        if (pressed) bar.sys.mediaSeekTo((mouse.x / width) * bar.sys.mediaLength);
+                                    }
+                                }
+                            }
+
+                            Text {
+                                anchors.verticalCenter: parent.verticalCenter
+                                text: bar.sys.formatDuration(bar.sys.mediaLength)
+                                font.family: bar.theme.monoFamily
+                                font.pixelSize: 11
+                                color: bar.theme.secondary
+                            }
                         }
                     }
                 }
             }
 
-            // Footer bar: Workspace Dots + System Tray + Overlay Launchers
+            // --- Minimal Footer: Left Workspace Dots · Right System Tray Icons ---
             Item {
                 width: parent.width
-                height: 34
+                height: 30
 
-                // Left: workspace dots
+                // Left: minimalist workspace dots (click to jump, scroll to step, right-click for Overview)
                 Row {
                     anchors.left: parent.left
+                    anchors.leftMargin: 6
                     anchors.verticalCenter: parent.verticalCenter
-                    spacing: 8
+                    spacing: 14
 
                     Repeater {
                         model: bar.hypr.currentMonitorWorkspaces
@@ -845,46 +814,55 @@ PanelWindow {
                             required property var modelData
                             readonly property bool isActive: modelData.id === bar.hypr.activeWorkspaceId
                             readonly property bool isOccupied: modelData.windows > 0
-                            width: isActive ? 28 : 10
-                            height: 26
+                            width: isActive ? 28 : 6
+                            height: 22
 
                             Behavior on width { NumberAnimation { duration: 150; easing.type: Easing.InOutCubic } }
 
                             Rectangle {
                                 anchors.centerIn: parent
                                 width: parent.width
-                                height: 8
-                                radius: 4
-                                color: isActive ? bar.theme.accent : (isOccupied ? bar.theme.purple : bar.theme.dotInactive)
+                                height: 6
+                                radius: 3
+                                color: isActive
+                                    ? bar.theme.accent
+                                    : isOccupied
+                                        ? bar.theme.purple
+                                        : bar.theme.dotInactive
                             }
 
                             MouseArea {
                                 anchors.fill: parent
+                                anchors.margins: -4
+                                acceptedButtons: Qt.LeftButton | Qt.RightButton
                                 cursorShape: Qt.PointingHandCursor
-                                onClicked: bar.hypr.focusWorkspace(modelData.id)
+                                onClicked: mouse => {
+                                    if (mouse.button === Qt.RightButton) bar.openOverlayFromBar("overview");
+                                    else bar.hypr.focusWorkspace(modelData.id);
+                                }
                             }
                         }
                     }
                 }
 
-                // Right: System tray icons + Quick Panel buttons
+                // Right: clean System Tray icons
                 Row {
                     anchors.right: parent.right
+                    anchors.rightMargin: 4
                     anchors.verticalCenter: parent.verticalCenter
-                    spacing: 6
+                    spacing: 10
 
-                    // System tray icons (Discord, Telegram, Spotify, etc.)
                     Repeater {
                         model: SystemTray.items
 
                         Rectangle {
                             required property var modelData
-                            width: 28; height: 28; radius: 10
+                            width: 26; height: 26; radius: 8
                             color: trayMa.containsMouse ? bar.theme.buttonHover : "transparent"
 
                             Image {
                                 anchors.centerIn: parent
-                                width: 16; height: 16
+                                width: 18; height: 18
                                 source: modelData.icon || ""
                                 smooth: true
                             }
@@ -898,43 +876,6 @@ PanelWindow {
                                 onClicked: mouse => {
                                     if (mouse.button === Qt.LeftButton) modelData.activate();
                                     else modelData.secondaryActivate();
-                                }
-                            }
-                        }
-                    }
-
-                    // Quick Panel buttons (Launcher, Overview, Clipboard, Notifications)
-                    Repeater {
-                        model: [
-                            { icon: "󰍉", overlay: "launcher" },
-                            { icon: "󰕰", overlay: "overview" },
-                            { icon: "󰅌", overlay: "clipboard" },
-                            { icon: "󰂚", overlay: "notifications" },
-                        ]
-
-                        Rectangle {
-                            required property var modelData
-                            width: 30; height: 30; radius: 11
-                            color: qMa.containsMouse ? bar.theme.buttonHover : bar.theme.buttonBg
-
-                            Text {
-                                anchors.centerIn: parent
-                                text: modelData.icon
-                                font.family: bar.theme.monoFamily
-                                font.pixelSize: 13
-                                color: modelData.overlay === "notifications" && bar.notifs.unread > 0
-                                    ? bar.theme.accent : bar.theme.text
-                            }
-
-                            MouseArea {
-                                id: qMa
-                                anchors.fill: parent
-                                hoverEnabled: true
-                                cursorShape: Qt.PointingHandCursor
-                                onClicked: {
-                                    bar.hoverExpanded = false;
-                                    bar.pinnedExpanded = false;
-                                    bar.shell.toggleOverlay(modelData.overlay);
                                 }
                             }
                         }

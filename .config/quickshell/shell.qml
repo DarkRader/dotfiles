@@ -7,7 +7,7 @@ ShellRoot {
     id: root
 
     property bool barVisible: true
-    property string activeOverlay: "" // "", "launcher", "overview", "clipboard", "bluetooth", "notifications", "power"
+    property string activeOverlay: "" // "", "launcher", "overview", "clipboard", "bluetooth", "mixer", "stats", "notifications", "power"
 
     readonly property alias clock: systemClock
 
@@ -144,6 +144,18 @@ ShellRoot {
     BluetoothPane {
         shell: root
         theme: theme
+    }
+
+    MixerPane {
+        shell: root
+        theme: theme
+        sys: sys
+    }
+
+    StatsPane {
+        shell: root
+        theme: theme
+        sys: sys
     }
 
     OsdPopup {
