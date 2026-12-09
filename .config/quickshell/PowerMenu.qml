@@ -1,4 +1,4 @@
-// ExposedCat-inspired warm-glass Power & Session Menu (Super+M).
+// Frosted-glass Power & Session Menu (Super+M).
 import QtQuick
 import Quickshell
 import Quickshell.Wayland
@@ -24,14 +24,14 @@ PanelWindow {
 
     readonly property var actions: [
         { label: "Log Out",  icon: "󰍃", accent: theme.accent, cmd: ["sh", "-c", "uwsm stop || hyprctl dispatch exit"] },
-        { label: "Suspend",  icon: "󰤄", accent: theme.blue,   cmd: ["systemctl", "suspend"] },
+        { label: "Suspend",  icon: "󰤄", accent: theme.purple, cmd: ["systemctl", "suspend"] },
         { label: "Reboot",   icon: "󰜉", accent: theme.amber,  cmd: ["systemctl", "reboot"] },
         { label: "Shutdown", icon: "⏻", accent: theme.red,    cmd: ["systemctl", "poweroff"] },
     ]
 
     Rectangle {
         anchors.fill: parent
-        color: "#55120d0a"
+        color: power.theme.backdropStrong
         MouseArea {
             anchors.fill: parent
             onClicked: power.shell.closeOverlays()

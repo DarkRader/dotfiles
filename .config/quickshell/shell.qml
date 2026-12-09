@@ -1,4 +1,4 @@
-// ExposedCat-inspired Quickshell desktop entrypoint (pure QML + Nix utilities).
+// DarkRader Quickshell desktop entrypoint (pure QML + Nix utilities).
 import QtQuick
 import Quickshell
 import Quickshell.Io

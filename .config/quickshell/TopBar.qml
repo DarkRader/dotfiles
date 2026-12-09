@@ -1,5 +1,5 @@
-// ExposedCat-inspired floating warm-glass top pill with hover/click-to-expand Control Center.
-// Automatically conceals itself when a window is fullscreen (just like ExposedCat's Bar.qml).
+// Floating frosted-glass top pill with hover-to-expand Control Center.
+// Automatically conceals itself when a window is fullscreen.
 import QtQuick
 import Quickshell
 import Quickshell.Wayland
@@ -72,7 +72,7 @@ PanelWindow {
             anchors.centerIn: parent
             spacing: 12
 
-            // Dynamic workspace dots (ExposedCat sliding ivory pill)
+            // Dynamic workspace dots (sliding cyan active pill, soft violet occupied)
             Row {
                 spacing: 7
                 anchors.verticalCenter: parent.verticalCenter
@@ -99,9 +99,9 @@ PanelWindow {
                             height: 7
                             radius: 3.5
                             color: isActive
-                                ? bar.theme.text
+                                ? bar.theme.accent
                                 : isOccupied
-                                    ? bar.theme.accent
+                                    ? bar.theme.purple
                                     : bar.theme.dotInactive
                             opacity: isActive ? 1.0 : (isOccupied ? 0.85 : 0.45)
                         }
@@ -359,7 +359,7 @@ PanelWindow {
                             width: 56; height: 54; radius: bar.theme.controlRadius
                             color: wifiMa.containsMouse
                                 ? bar.theme.buttonHover
-                                : bar.sys.wifiEnabled ? "#33edac8d" : bar.theme.buttonBg
+                                : bar.sys.wifiEnabled ? bar.theme.accentFill : bar.theme.buttonBg
                             Column {
                                 anchors.centerIn: parent; spacing: 2
                                 Text {
@@ -386,7 +386,7 @@ PanelWindow {
                             width: 56; height: 54; radius: bar.theme.controlRadius
                             color: btMa.containsMouse
                                 ? bar.theme.buttonHover
-                                : bar.sys.bluetoothPowered ? "#33edac8d" : bar.theme.buttonBg
+                                : bar.sys.bluetoothPowered ? bar.theme.accentFill : bar.theme.buttonBg
                             Column {
                                 anchors.centerIn: parent; spacing: 2
                                 Text {
@@ -413,14 +413,14 @@ PanelWindow {
                             width: 56; height: 54; radius: bar.theme.controlRadius
                             color: dndMa.containsMouse
                                 ? bar.theme.buttonHover
-                                : bar.notifs.dnd ? "#33edac8d" : bar.theme.buttonBg
+                                : bar.notifs.dnd ? bar.theme.purpleFill : bar.theme.buttonBg
                             Column {
                                 anchors.centerIn: parent; spacing: 2
                                 Text {
                                     anchors.horizontalCenter: parent.horizontalCenter
                                     text: bar.notifs.dnd ? "󰂛" : "󰂚"
                                     font.family: bar.theme.monoFamily; font.pixelSize: 16
-                                    color: bar.notifs.dnd ? bar.theme.accentInk : bar.theme.secondary
+                                    color: bar.notifs.dnd ? bar.theme.purple : bar.theme.secondary
                                 }
                                 Text {
                                     anchors.horizontalCenter: parent.horizontalCenter
@@ -485,10 +485,10 @@ PanelWindow {
                             }
                         }
 
-                        // 6. Power Menu (ExposedCat warm red power fill)
+                        // 6. Power Menu
                         Rectangle {
                             width: 56; height: 54; radius: bar.theme.controlRadius
-                            color: pwrMa.containsMouse ? "#558c4433" : bar.theme.powerFill
+                            color: pwrMa.containsMouse ? bar.theme.powerFillHover : bar.theme.powerFill
                             Column {
                                 anchors.centerIn: parent; spacing: 2
                                 Text {
@@ -554,7 +554,7 @@ PanelWindow {
                             width: parent.width
                             height: 8
                             radius: 4
-                            color: "#26fff2e4"
+                            color: bar.theme.sliderTrack
 
                             Rectangle {
                                 height: parent.height
@@ -605,7 +605,7 @@ PanelWindow {
                     Rectangle {
                         width: 36; height: 36; radius: 10
                         anchors.verticalCenter: parent.verticalCenter
-                        color: "#33edac8d"
+                        color: bar.theme.accentFill
                         clip: true
 
                         Image {
@@ -663,7 +663,7 @@ PanelWindow {
 
                         Rectangle {
                             width: 32; height: 32; radius: 16
-                            color: playMa.containsMouse ? "#55edac8d" : "#33edac8d"
+                            color: playMa.containsMouse ? bar.theme.accentFillHover : bar.theme.accentFill
                             Text { anchors.centerIn: parent; text: bar.sys.mediaPlaying ? "󰏤" : "󰐊"; font.family: bar.theme.monoFamily; font.pixelSize: 15; color: bar.theme.accentInk }
                             MouseArea { id: playMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: bar.sys.mediaToggle() }
                         }
@@ -706,7 +706,7 @@ PanelWindow {
                                 width: parent.width
                                 height: 8
                                 radius: 4
-                                color: isActive ? bar.theme.text : (isOccupied ? bar.theme.accent : bar.theme.dotInactive)
+                                color: isActive ? bar.theme.accent : (isOccupied ? bar.theme.purple : bar.theme.dotInactive)
                             }
 
                             MouseArea {

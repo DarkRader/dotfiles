@@ -1,4 +1,4 @@
-// ExposedCat-inspired warm-glass Workspace & Window Overview (Super+Tab).
+// Frosted-glass Workspace & Window Overview (Super+Tab).
 import QtQuick
 import Quickshell
 import Quickshell.Wayland
@@ -40,7 +40,7 @@ PanelWindow {
 
     Rectangle {
         anchors.fill: parent
-        color: "#55120d0a"
+        color: overview.theme.backdropStrong
         MouseArea {
             anchors.fill: parent
             onClicked: overview.shell.closeOverlays()
@@ -182,7 +182,7 @@ PanelWindow {
                                             font.family: overview.theme.monoFamily
                                             font.pixelSize: overview.theme.smallSize
                                             font.bold: true
-                                            color: wsCard.isActive ? "#1b1411" : overview.theme.text
+                                            color: wsCard.isActive ? overview.theme.inkOnAccent : overview.theme.text
                                         }
                                     }
 

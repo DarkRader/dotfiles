@@ -1,4 +1,4 @@
-// ExposedCat-inspired warm-glass Clipboard History overlay (Super+Shift+V).
+// Frosted-glass Clipboard History overlay (Super+Shift+V).
 // Backed by cliphist + wl-copy (managed declaratively in nix/linux/modules/hyprland.nix).
 import QtQuick
 import Quickshell
@@ -70,7 +70,7 @@ PanelWindow {
 
     Rectangle {
         anchors.fill: parent
-        color: "#4a120d0a"
+        color: clip.theme.backdrop
         MouseArea {
             anchors.fill: parent
             onClicked: clip.shell.closeOverlays()
@@ -109,7 +109,7 @@ PanelWindow {
 
                 Rectangle {
                     width: 68; height: 24; radius: 12
-                    color: clearMa.containsMouse ? "#558c4433" : clip.theme.powerFill
+                    color: clearMa.containsMouse ? clip.theme.powerFillHover : clip.theme.powerFill
                     Text {
                         anchors.centerIn: parent
                         text: "Clear"
@@ -148,7 +148,7 @@ PanelWindow {
                     font.pixelSize: clip.theme.fontSize
                     color: clip.theme.text
                     selectionColor: clip.theme.accent
-                    selectedTextColor: "#1b1411"
+                    selectedTextColor: clip.theme.inkOnAccent
                     clip: true
                     text: clip.query
                     onTextChanged: { clip.query = text; clip.selectedIndex = 0; }

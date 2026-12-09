@@ -1,4 +1,4 @@
-// ExposedCat-inspired warm-glass Launcher (replaces Vicinae on Linux).
+// Frosted-glass App, Window, Calculator, and Command Launcher (replaces Vicinae on Linux).
 // Features: real app icons, persistent usage frequency ranking, open windows,
 // "=" calculator, and ">" quick system commands.
 import QtQuick
@@ -207,14 +207,14 @@ PanelWindow {
     // Soft dim backdrop
     Rectangle {
         anchors.fill: parent
-        color: "#4a120d0a"
+        color: launcher.theme.backdrop
         MouseArea {
             anchors.fill: parent
             onClicked: launcher.shell.closeOverlays()
         }
     }
 
-    // ExposedCat warm-glass floating launcher card
+    // Floating frosted-glass launcher card
     GlassCard {
         id: card
         theme: launcher.theme
@@ -264,7 +264,7 @@ PanelWindow {
                         font.pixelSize: launcher.theme.titleSize
                         color: launcher.theme.text
                         selectionColor: launcher.theme.accent
-                        selectedTextColor: "#1b1411"
+                        selectedTextColor: launcher.theme.inkOnAccent
                         clip: true
                         text: launcher.query
                         onTextChanged: {
@@ -350,7 +350,7 @@ PanelWindow {
                         Rectangle {
                             width: 34; height: 34; radius: 10
                             anchors.verticalCenter: parent.verticalCenter
-                            color: selected ? "#28fff2e4" : launcher.theme.buttonBg
+                            color: selected ? launcher.theme.buttonHover : launcher.theme.buttonBg
 
                             Image {
                                 anchors.centerIn: parent

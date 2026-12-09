@@ -1,4 +1,4 @@
-// ExposedCat-inspired warm frosted-glass theme (PillTheme.qml palette & proportions).
+// DarkRader moonlit cyan-glass theme (aligned with Alacritty, tmux, Zed, and moonlit-azure wallpaper).
 import QtQuick
 
 QtObject {
@@ -10,7 +10,7 @@ QtObject {
     readonly property int titleSize: 15
     readonly property int heroSize: 24
 
-    // Soft ExposedCat pill & overview radii
+    // Soft pill & overview radii
     readonly property int barHeight: 34
     readonly property int barTopMargin: 8
     readonly property int pillRadius: 17
@@ -19,40 +19,51 @@ QtObject {
     readonly property int controlRadius: 15
     readonly property int itemRadius: 14
 
-    // Warm espresso-amber glass palette (translucent surfaces backed by Hyprland blur)
-    readonly property color compactTop: "#e63b302a"
-    readonly property color compactMid: "#ea332923"
-    readonly property color compactBottom: "#ee2e2520"
+    // Deep obsidian-cyan frosted glass palette (backed by Hyprland native GPU blur)
+    readonly property color compactTop: "#e617242c"
+    readonly property color compactMid: "#ea131e26"
+    readonly property color compactBottom: "#ee0f1820"
 
-    readonly property color glassTop: "#e83f312a"
-    readonly property color glassMid: "#ec322722"
-    readonly property color glassBottom: "#f0241d19"
+    readonly property color glassTop: "#e81a2832"
+    readonly property color glassMid: "#ec142029"
+    readonly property color glassBottom: "#f00f171f"
 
-    readonly property color tileTop: "#cc563d32"
-    readonly property color tileBottom: "#cc3e2c24"
+    readonly property color tileTop: "#cc1b3c4b"
+    readonly property color tileBottom: "#cc142b38"
 
-    readonly property color controlBg: "#88201815"
-    readonly property color buttonBg: "#16fff2e4"
-    readonly property color buttonHover: "#28fff2e4"
-    readonly property color selectedTop: "#d9604439"
-    readonly property color selectedBottom: "#d9463027"
-    readonly property color powerFill: "#338c4433"
+    readonly property color controlBg: "#880a1117"
+    readonly property color buttonBg: "#16d8f7ff"
+    readonly property color buttonHover: "#28d8f7ff"
+    readonly property color sliderTrack: "#24d8f7ff"
+    readonly property color accentFill: "#3028eaff"
+    readonly property color accentFillHover: "#4d28eaff"
+    readonly property color purpleFill: "#2b9b28ff"
+    readonly property color selectedTop: "#cc1c3d4d"
+    readonly property color selectedBottom: "#cc152e3b"
+    readonly property color powerFill: "#309c384a"
+    readonly property color powerFillHover: "#4d9c384a"
 
-    // Subtle glass rim borders & highlights
-    readonly property color rimBorder: "#24fff1e4"
-    readonly property color accentBorder: "#55edac8d"
-    readonly property color innerHighlight: "#14fff8ef"
+    // Overlay dim backdrops
+    readonly property color backdrop: "#4a080e14"
+    readonly property color backdropStrong: "#5a080e14"
 
-    // Warm inks & semantic accents
-    readonly property color text: "#fff7f1"
-    readonly property color secondary: "#d5c3b8"
-    readonly property color muted: "#9e8c81"
-    readonly property color dotInactive: "#8cc9b3a6"
+    // Subtle glass rim borders & specular top shine
+    readonly property color rimBorder: "#24d8f7ff"
+    readonly property color accentBorder: "#6628eaff"
+    readonly property color innerHighlight: "#1ad8f7ff"
 
-    readonly property color accent: "#edac8d"
-    readonly property color accentInk: "#ffe0cf"
-    readonly property color green: "#b8c79b"
-    readonly property color red: "#ed9c87"
-    readonly property color amber: "#e4c393"
-    readonly property color blue: "#9dcaf2"
+    // Inks & semantic accents (cyan lead + subtle violet companion)
+    readonly property color text: "#f0faff"
+    readonly property color secondary: "#b2cad6"
+    readonly property color muted: "#748d9b"
+    readonly property color dotInactive: "#778ba5b5"
+    readonly property color inkOnAccent: "#0b141a"
+
+    readonly property color accent: "#28eaff"
+    readonly property color accentInk: "#c8f8ff"
+    readonly property color purple: "#b784ff"
+    readonly property color green: "#7ee7c0"
+    readonly property color red: "#ff7b93"
+    readonly property color amber: "#f2cc7e"
+    readonly property color blue: "#6ec8ff"
 }

@@ -1,4 +1,4 @@
-// Warm-glass Notification Banners + persistent Notification Center drawer (Super+N).
+// Frosted-glass Notification Banners + persistent Notification Center drawer (Super+N).
 import QtQuick
 import Quickshell
 import Quickshell.Wayland
@@ -182,7 +182,7 @@ Scope {
 
         Rectangle {
             anchors.fill: parent
-            color: "#4a120d0a"
+            color: root.theme.backdrop
             MouseArea {
                 anchors.fill: parent
                 onClicked: root.shell.closeOverlays()
@@ -229,13 +229,13 @@ Scope {
                     // DND toggle
                     Rectangle {
                         width: 64; height: 26; radius: 13
-                        color: root.dnd ? "#44edac8d" : root.theme.buttonBg
+                        color: root.dnd ? root.theme.purpleFill : root.theme.buttonBg
                         Text {
                             anchors.centerIn: parent
                             text: root.dnd ? "DND On" : "DND"
                             font.family: root.theme.fontFamily
                             font.pixelSize: 11
-                            color: root.dnd ? root.theme.accentInk : root.theme.secondary
+                            color: root.dnd ? root.theme.purple : root.theme.secondary
                         }
                         MouseArea {
                             anchors.fill: parent

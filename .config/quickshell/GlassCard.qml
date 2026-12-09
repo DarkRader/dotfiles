@@ -1,4 +1,4 @@
-// Reusable ExposedCat-style warm glass card with gradient and subtle top rim highlight.
+// Reusable frosted-glass card with gradient and subtle top rim highlight.
 import QtQuick
 
 Rectangle {
