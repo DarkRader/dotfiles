@@ -62,13 +62,16 @@ need `/usr/share/wayland-sessions` for GDM and native DRM/portal integration).
 Install them once on the host:
 
 ```bash
-# Add Fedora 45 Hyprland COPR (active successor to solopasha/hyprland)
+# Add Fedora 45 Hyprland COPR (active successor to solopasha/hyprland) and Helium COPR
 sudo curl -fsSL \
   https://copr.fedorainfracloud.org/coprs/sdegler/hyprland/repo/fedora-45/sdegler-hyprland-fedora-45.repo \
   -o /etc/yum.repos.d/sdegler-hyprland.repo
+sudo curl -fsSL \
+  https://copr.fedorainfracloud.org/coprs/imput/helium/repo/fedora-$(rpm -E %fedora)/imput-helium-fedora-$(rpm -E %fedora).repo \
+  -o /etc/yum.repos.d/imput-helium.repo
 
 # Layer minimal host packages (keeps GNOME intact in GDM as a fallback)
-rpm-ostree install zsh alacritty hyprland uwsm xdg-desktop-portal-hyprland
+rpm-ostree install zsh alacritty helium-bin hyprland uwsm xdg-desktop-portal-hyprland
 
 # Reboot into the new deployment, then set Zsh as login shell
 systemctl reboot

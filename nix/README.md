@@ -40,9 +40,10 @@ nix run nix-darwin/master#darwin-rebuild -- switch --flake ~/dotfiles/nix#macboo
 #### Linux (`home-manager` + `nix-flatpak`)
 
 > **Host OS layer (non-declarative, Fedora Silverblue):** `zsh`, `alacritty`,
-> `hyprland`, `uwsm`, and `xdg-desktop-portal-hyprland` are layered via
-> `rpm-ostree` (using the `sdegler/hyprland` Fedora 45 COPR) rather than Home
-> Manager so login shells, GDM sessions, Mesa/DRM, and portals stay native.
+> `helium-bin` (from `imput/helium` COPR), `hyprland`, `uwsm`, and
+> `xdg-desktop-portal-hyprland` are layered via `rpm-ostree` (using the
+> `sdegler/hyprland` Fedora 45 COPR) rather than Home Manager so login shells,
+> GDM sessions, Chromium sandboxing, Mesa/DRM, and portals stay native.
 > See the root [README.md](../README.md#linux-home-manager--nix-flatpak-on-fedora-silverblue)
 > for the exact commands. The `linux` profile also sets
 > `homeDirectory = "/var/home/darkrader"` in `flake.nix` for Fedora Atomic.
@@ -76,12 +77,14 @@ mise nix:gc       # Garbage collect old generations and store paths
 ## Directory Structure
 
 - `flake.nix`: Cross-platform flake entrypoint (`darwinConfigurations` and `homeConfigurations`).
-- `shared/packages.nix`: CLI, shell, editor, and dev packages shared between macOS and Linux.
+- `shared/`:
+  - `packages.nix`: CLI, shell, editor, and dev packages shared between macOS and Linux.
+  - `helium.nix`: Shared Helium browser extensions, preferences, and merge helper.
 - `icons/`: Custom macOS `.icns` assets (managed with `macicon`).
 - `wallpapers/`: Shared desktop wallpapers.
 - `mac/`:
   - `shared.nix`: Shared macOS configuration aggregating `mac/modules/`.
-  - `modules/`: macOS-specific modules (`defaults.nix`, `homebrew.nix`, `icons.nix`, `login-items.nix`, `packages.nix`, `theme.nix`, `wrappers.nix`).
+  - `modules/`: macOS-specific modules (`defaults.nix`, `helium.nix`, `homebrew.nix`, `icons.nix`, `login-items.nix`, `packages.nix`, `theme.nix`, `wrappers.nix`).
   - `personal/`: Personal MacBook profile (`dock.nix`, `homebrew.nix`, `icons.nix`, `login-items.nix`, `packages.nix`, `theme.nix`).
   - `work/`: Work MacBook profile (`dock.nix`, `homebrew.nix`, `icons.nix`, `theme.nix`).
 - `linux/`:
@@ -89,3 +92,4 @@ mise nix:gc       # Garbage collect old generations and store paths
   - `modules/packages.nix`: Imports `shared/packages.nix` plus Linux clipboard/font packages.
   - `modules/flatpak.nix`: Declarative Flathub GUI apps via `nix-flatpak`.
   - `modules/defaults.nix`: Declarative GNOME settings via `dconf.settings`.
+  - `modules/helium.nix`: Declarative Helium browser extensions, Wayland flags, and settings.

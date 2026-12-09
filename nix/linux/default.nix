@@ -5,6 +5,7 @@
     ./modules/flatpak.nix
     ./modules/defaults.nix
     ./modules/hyprland.nix
+    ./modules/helium.nix
   ];
 
   home = {

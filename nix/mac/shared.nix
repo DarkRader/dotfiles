@@ -8,6 +8,7 @@
     ./modules/homebrew.nix
     ./modules/packages.nix
     ./modules/login-items.nix
+    ./modules/helium.nix
   ];
 
   system.stateVersion = 6;

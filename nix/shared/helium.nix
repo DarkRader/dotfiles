@@ -1,0 +1,111 @@
+# Shared Helium browser configuration (extensions and preferences) across macOS and Linux.
+rec {
+  chromeWebStoreUpdateUrl = "https://clients2.google.com/service/update2/crx";
+
+  # Cross-platform Chrome Web Store extension IDs
+  extensions = [
+    "beakmhbijpdhipnjhnclmhgjlddhidpe" # linkding extension
+  ];
+
+  # macOS-only Chrome Web Store extension IDs
+  macosExtensions = [
+    "pdnojahnhpgmdhjdhgphgdcecehkbhfo" # Open In IINA
+    "pejdijmoenmkgeppbflobdenhhabjlaj" # iCloud Passwords
+  ];
+
+  externalExtensionJson = builtins.toJSON {
+    external_update_url = chromeWebStoreUpdateUrl;
+  };
+
+  # Non-sensitive Helium UI, appearance, and browser settings merged into Default/Preferences
+  preferences = {
+    browser = {
+      theme = {
+        color_scheme2 = 2; # Dark mode
+      };
+    };
+    helium = {
+      browser = {
+        centered_location_bar = false;
+        layout = 2;
+        minimal_location_bar = false;
+        rounded_frame = true;
+        show_progress_bar = true;
+        vertical_right_aligned = false;
+        zen_mode = true;
+        zen_mode_sidebar_pinned = true;
+        zen_mode_top_chrome_pinned = false;
+      };
+      completed_onboarding = true;
+    };
+    intl = {
+      selected_languages = "en-GB,en-US,en";
+    };
+    privacy_sandbox = {
+      first_party_sets_enabled = false;
+    };
+    spellcheck = {
+      dictionaries = [ "en-GB" ];
+    };
+  };
+
+  # Shared shell script to merge declarative preferences into Helium's Default/Preferences when closed
+  mkMergePreferencesScript = { lib, pkgs, dataDir, owner ? null }:
+    let
+      prefsJson = builtins.toJSON preferences;
+      chownLine = if owner != null then ''chown -R "${owner}" "${dataDir}/Default" 2>/dev/null || true'' else "";
+    in
+    ''
+      DATA_DIR="${dataDir}"
+      mkdir -p "$DATA_DIR/Default"
+      ${pkgs.python3}/bin/python3 - "$DATA_DIR" ${lib.escapeShellArg prefsJson} <<'EOF'
+import json
+import os
+import sys
+
+data_dir = sys.argv[1]
+desired = json.loads(sys.argv[2])
+
+lock_path = os.path.join(data_dir, "SingletonLock")
+if os.path.islink(lock_path):
+    target = os.readlink(lock_path)
+    if "-" in target:
+        pid_str = target.rsplit("-", 1)[-1]
+        if pid_str.isdigit():
+            try:
+                os.kill(int(pid_str), 0)
+                print("helium: browser is running, skipping Preferences merge to avoid overwrite")
+                sys.exit(0)
+            except OSError:
+                pass
+
+prefs_path = os.path.join(data_dir, "Default", "Preferences")
+current = {}
+if os.path.exists(prefs_path):
+    try:
+        with open(prefs_path, "r", encoding="utf-8") as f:
+            current = json.load(f)
+    except Exception as exc:
+        print(f"helium: could not parse {prefs_path}: {exc}", file=sys.stderr)
+        sys.exit(0)
+
+def deep_merge(dst, src):
+    changed = False
+    for k, v in src.items():
+        if isinstance(v, dict) and isinstance(dst.get(k), dict):
+            if deep_merge(dst[k], v):
+                changed = True
+        elif dst.get(k) != v:
+            dst[k] = v
+            changed = True
+    return changed
+
+if deep_merge(current, desired) or not os.path.exists(prefs_path):
+    tmp_path = prefs_path + ".tmp"
+    with open(tmp_path, "w", encoding="utf-8") as f:
+        json.dump(current, f, ensure_ascii=False, separators=(",", ":"))
+    os.replace(tmp_path, prefs_path)
+EOF
+      ${chownLine}
+    '';
+}
