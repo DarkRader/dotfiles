@@ -94,6 +94,7 @@ PanelWindow {
     }
 
     readonly property var quickCommands: [
+        { id: "shortcuts",   title: "Keyboard Shortcuts",    subtitle: "Live Hyprland & Quickshell sheet", icon: "󰌌", action: () => shell.toggleOverlay("shortcuts") },
         { id: "speedtest",   title: "Speedtest",             subtitle: "Measure Ping, Download & Upload", icon: "󰓅", action: () => shell.toggleOverlay("speedtest") },
         { id: "overview",    title: "Workspace Overview",    subtitle: "View all workspaces and windows", icon: "󰕰", action: () => shell.toggleOverlay("overview") },
         { id: "clipboard",   title: "Clipboard History",     subtitle: "Search recent clipboard entries", icon: "󰅌", action: () => shell.toggleOverlay("clipboard") },

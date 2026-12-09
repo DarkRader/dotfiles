@@ -1,7 +1,7 @@
 -- Application window and Quickshell layer rules.
 hl.layer_rule({
     name = "quickshell-glass-blur",
-    match = { namespace = "^darkrader-(bar|launcher|overview|clipboard|bluetooth|mixer|stats|speedtest|power|notifications|osd)$" },
+    match = { namespace = "^darkrader-(bar|launcher|overview|clipboard|bluetooth|mixer|stats|speedtest|shortcuts|power|notifications|osd)$" },
     blur = true,
     ignore_alpha = 0.2,
     no_anim = true,
