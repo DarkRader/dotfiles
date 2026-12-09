@@ -18,8 +18,13 @@ PanelWindow {
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.keyboardFocus: visible ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
 
+    property int selectedIndex: 0
+
     onVisibleChanged: {
-        if (visible) keyScope.forceActiveFocus();
+        if (visible) {
+            selectedIndex = 0;
+            keyScope.forceActiveFocus();
+        }
     }
 
     readonly property var actions: [
@@ -28,6 +33,13 @@ PanelWindow {
         { label: "Reboot",   icon: "󰜉", accent: theme.amber,  cmd: ["systemctl", "reboot"] },
         { label: "Shutdown", icon: "⏻", accent: theme.red,    cmd: ["systemctl", "poweroff"] },
     ]
+
+    function triggerSelected() {
+        const act = actions[selectedIndex];
+        if (!act) return;
+        shell.closeOverlays();
+        shell.runCommand(act.cmd);
+    }
 
     Rectangle {
         anchors.fill: parent
@@ -43,6 +55,21 @@ PanelWindow {
         anchors.fill: parent
         focus: true
         Keys.onEscapePressed: power.shell.closeOverlays()
+        Keys.onReturnPressed: power.triggerSelected()
+        Keys.onEnterPressed: power.triggerSelected()
+        Keys.onPressed: event => {
+            const n = power.actions.length;
+            if (event.key === Qt.Key_Left || event.key === Qt.Key_H || event.key === Qt.Key_Backtab) {
+                power.selectedIndex = (power.selectedIndex - 1 + n) % n;
+                event.accepted = true;
+            } else if (event.key === Qt.Key_Right || event.key === Qt.Key_L || event.key === Qt.Key_Tab) {
+                power.selectedIndex = (power.selectedIndex + 1) % n;
+                event.accepted = true;
+            } else if (event.key === Qt.Key_Space) {
+                power.triggerSelected();
+                event.accepted = true;
+            }
+        }
     }
 
     GlassCard {
@@ -64,16 +91,18 @@ PanelWindow {
 
                 Rectangle {
                     required property var modelData
+                    required property int index
+                    readonly property bool selected: index === power.selectedIndex
                     width: 106
                     height: 86
                     radius: power.theme.tileRadius
-                    color: btnMa.containsMouse
+                    color: btnMa.containsMouse || selected
                         ? power.theme.buttonHover
                         : modelData.label === "Shutdown"
                             ? power.theme.powerFill
                             : power.theme.controlBg
-                    border.width: 1
-                    border.color: btnMa.containsMouse ? modelData.accent : power.theme.rimBorder
+                    border.width: selected ? 2 : 1
+                    border.color: btnMa.containsMouse || selected ? modelData.accent : power.theme.rimBorder
 
                     Column {
                         anchors.centerIn: parent
@@ -101,6 +130,7 @@ PanelWindow {
                         anchors.fill: parent
                         hoverEnabled: true
                         cursorShape: Qt.PointingHandCursor
+                        onEntered: power.selectedIndex = index
                         onClicked: {
                             power.shell.closeOverlays();
                             power.shell.runCommand(modelData.cmd);

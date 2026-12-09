@@ -168,6 +168,7 @@ Scope {
 
     // 2. Notification Center Drawer (Super+N)
     PanelWindow {
+        id: notifWin
         visible: root.centerOpen
 
         anchors { top: true; bottom: true; left: true; right: true }
@@ -176,12 +177,51 @@ Scope {
         WlrLayershell.layer: WlrLayer.Overlay
         WlrLayershell.keyboardFocus: visible ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
 
+        property int selectedIndex: 0
+        property bool dragged: false
+        property bool dragActive: false
+        property real cardX: 0
+        property real cardY: 76
+        property real dragGrabX: 0
+        property real dragGrabY: 0
+
+        Region { id: notifCardMask; item: notifCard }
+        Region { id: notifFullMask; item: notifWin.contentItem }
+        mask: Region { regions: !notifWin.visible ? [] : (notifWin.dragged && !notifWin.dragActive) ? [notifCardMask] : [notifFullMask] }
+
         onVisibleChanged: {
-            if (visible) centerScope.forceActiveFocus();
+            if (visible) {
+                selectedIndex = 0;
+                dragged = false;
+                dragActive = false;
+                centerScope.forceActiveFocus();
+            }
+        }
+
+        function nudgeCard(dx, dy) {
+            if (!dragged) { cardX = notifCard.x; cardY = notifCard.y; }
+            dragged = true;
+            cardX = Math.max(12, Math.min(notifWin.width - notifCard.width - 12, cardX + dx));
+            cardY = Math.max(12, Math.min(notifWin.height - notifCard.height - 12, cardY + dy));
+        }
+
+        function stepSelection(delta) {
+            const n = root.history.length;
+            if (n <= 0) return;
+            selectedIndex = (selectedIndex + delta + n) % n;
+            histList.positionViewAtIndex(selectedIndex, ListView.Contain);
+        }
+
+        function dismissSelected() {
+            const item = root.history[selectedIndex];
+            if (!item) return;
+            root.removeHistory(item.id);
+            if (selectedIndex >= root.history.length) selectedIndex = Math.max(0, root.history.length - 1);
         }
 
         Rectangle {
             anchors.fill: parent
+            visible: !notifWin.dragged
             color: root.theme.backdrop
             MouseArea {
                 anchors.fill: parent
@@ -194,18 +234,58 @@ Scope {
             anchors.fill: parent
             focus: true
             Keys.onEscapePressed: root.shell.closeOverlays()
+            Keys.onReturnPressed: notifWin.dismissSelected()
+            Keys.onEnterPressed: notifWin.dismissSelected()
+            Keys.onPressed: event => {
+                const alt = !!(event.modifiers & Qt.AltModifier);
+                const shift = !!(event.modifiers & Qt.ShiftModifier);
+                if (alt) {
+                    const moveStep = shift ? 16 : 48;
+                    if (event.key === Qt.Key_Left || event.key === Qt.Key_H) { notifWin.nudgeCard(-moveStep, 0); event.accepted = true; return; }
+                    if (event.key === Qt.Key_Right || event.key === Qt.Key_L) { notifWin.nudgeCard(moveStep, 0); event.accepted = true; return; }
+                    if (event.key === Qt.Key_Up || event.key === Qt.Key_K) { notifWin.nudgeCard(0, -moveStep); event.accepted = true; return; }
+                    if (event.key === Qt.Key_Down || event.key === Qt.Key_J) { notifWin.nudgeCard(0, moveStep); event.accepted = true; return; }
+                    if (event.key === Qt.Key_0) { notifWin.dragged = false; notifWin.dragActive = false; event.accepted = true; return; }
+                }
+                if (event.key === Qt.Key_Down || event.key === Qt.Key_J || event.key === Qt.Key_Tab) { notifWin.stepSelection(1); event.accepted = true; }
+                else if (event.key === Qt.Key_Up || event.key === Qt.Key_K || event.key === Qt.Key_Backtab) { notifWin.stepSelection(-1); event.accepted = true; }
+                else if (event.key === Qt.Key_G && !shift && root.history.length > 0) { notifWin.selectedIndex = 0; histList.positionViewAtIndex(0, ListView.Contain); event.accepted = true; }
+                else if (event.key === Qt.Key_G && shift && root.history.length > 0) { notifWin.selectedIndex = root.history.length - 1; histList.positionViewAtIndex(notifWin.selectedIndex, ListView.Contain); event.accepted = true; }
+                else if (event.key === Qt.Key_X || event.key === Qt.Key_Delete || event.key === Qt.Key_Backspace) { notifWin.dismissSelected(); event.accepted = true; }
+                else if (event.key === Qt.Key_D) { root.dnd = !root.dnd; event.accepted = true; }
+                else if (event.key === Qt.Key_C) { root.clearAll(); notifWin.selectedIndex = 0; event.accepted = true; }
+            }
         }
 
         GlassCard {
+            id: notifCard
             theme: root.theme
             highlighted: true
-            anchors.horizontalCenter: parent.horizontalCenter
-            anchors.top: parent.top
-            anchors.topMargin: 76
             width: Math.min(540, parent.width - 48)
             height: 480
+            x: notifWin.dragged ? notifWin.cardX : Math.round((parent.width - width) / 2)
+            y: notifWin.dragged ? notifWin.cardY : 76
 
-            MouseArea { anchors.fill: parent }
+            MouseArea {
+                anchors.fill: parent
+                cursorShape: notifWin.dragActive ? Qt.ClosedHandCursor : Qt.ArrowCursor
+                onPressed: mouse => {
+                    const pt = mapToItem(notifWin.contentItem, mouse.x, mouse.y);
+                    if (!notifWin.dragged) { notifWin.cardX = notifCard.x; notifWin.cardY = notifCard.y; }
+                    notifWin.dragGrabX = pt.x - notifCard.x;
+                    notifWin.dragGrabY = pt.y - notifCard.y;
+                    notifWin.dragActive = true;
+                }
+                onPositionChanged: mouse => {
+                    if (!pressed) return;
+                    const pt = mapToItem(notifWin.contentItem, mouse.x, mouse.y);
+                    notifWin.dragged = true;
+                    notifWin.cardX = Math.max(12, Math.min(notifWin.width - notifCard.width - 12, pt.x - notifWin.dragGrabX));
+                    notifWin.cardY = Math.max(12, Math.min(notifWin.height - notifCard.height - 12, pt.y - notifWin.dragGrabY));
+                }
+                onReleased: notifWin.dragActive = false
+                onDoubleClicked: { notifWin.dragged = false; notifWin.dragActive = false; }
+            }
 
             Column {
                 anchors.fill: parent
@@ -277,6 +357,7 @@ Scope {
                 }
 
                 ListView {
+                    id: histList
                     visible: root.history.length > 0
                     width: parent.width
                     height: parent.height - 46
@@ -286,12 +367,14 @@ Scope {
 
                     delegate: Rectangle {
                         required property var modelData
-                        width: parent.width
+                        required property int index
+                        readonly property bool selected: index === notifWin.selectedIndex
+                        width: histList.width
                         height: histCol.implicitHeight + 22
                         radius: root.theme.itemRadius
-                        color: root.theme.controlBg
-                        border.width: 1
-                        border.color: root.theme.rimBorder
+                        color: selected ? root.theme.selectedTop : root.theme.controlBg
+                        border.width: selected ? 2 : 1
+                        border.color: selected ? root.theme.accent : root.theme.rimBorder
 
                         Column {
                             id: histCol

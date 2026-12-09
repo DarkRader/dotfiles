@@ -63,6 +63,7 @@ ShellRoot {
         function toggleOverview() { root.toggleOverlay("overview"); }
         function toggleClipboard() { root.toggleOverlay("clipboard"); }
         function toggleBluetooth() { root.toggleOverlay("bluetooth"); }
+        function toggleMixer() { root.toggleOverlay("mixer"); }
         function toggleSpeedtest() { root.toggleOverlay("speedtest"); }
         function toggleShortcuts() { root.toggleOverlay("shortcuts"); }
         function toggleNotifications() { root.toggleOverlay("notifications"); }

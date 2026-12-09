@@ -24,6 +24,8 @@ PanelWindow {
     property var allBindings: []
     property string query: ""
     property string selectedCategory: "All"
+    property int selectedIndex: 0
+    property bool searchMode: false
     property bool dragged: false
     property bool dragActive: false
     property real cardX: 0
@@ -41,11 +43,53 @@ PanelWindow {
         if (visible) {
             query = "";
             selectedCategory = "All";
+            selectedIndex = 0;
+            searchMode = false;
             dragged = false;
             dragActive = false;
             bindsProc.running = true;
-            searchInput.forceActiveFocus();
+            sheetKeyScope.forceActiveFocus();
         }
+    }
+
+    onFilteredBindingsChanged: {
+        if (selectedIndex >= filteredBindings.length) {
+            selectedIndex = Math.max(0, filteredBindings.length - 1);
+        }
+    }
+
+    function nudgeCard(dx, dy) {
+        if (!dragged) { cardX = sheetCard.x; cardY = sheetCard.y; }
+        dragged = true;
+        cardX = Math.max(12, Math.min(sheetWin.width - sheetCard.width - 12, cardX + dx));
+        cardY = Math.max(12, Math.min(sheetWin.height - sheetCard.height - 12, cardY + dy));
+    }
+
+    function stepRow(delta) {
+        const n = filteredBindings.length;
+        if (n <= 0) return;
+        selectedIndex = Math.max(0, Math.min(n - 1, selectedIndex + delta));
+        bindsList.positionViewAtIndex(selectedIndex, ListView.Contain);
+    }
+
+    function stepCategory(delta) {
+        const cats = availableCategories;
+        if (cats.length <= 0) return;
+        const idx = cats.indexOf(selectedCategory);
+        const next = idx < 0 ? 0 : (idx + delta + cats.length) % cats.length;
+        selectedCategory = cats[next];
+        selectedIndex = 0;
+        bindsList.positionViewAtBeginning();
+    }
+
+    function enterSearchMode() {
+        searchMode = true;
+        searchInput.forceActiveFocus();
+    }
+
+    function exitSearchMode() {
+        searchMode = false;
+        sheetKeyScope.forceActiveFocus();
     }
 
     function decodeMods(modmask) {
@@ -206,6 +250,39 @@ PanelWindow {
         }
     }
 
+    Item {
+        id: sheetKeyScope
+        anchors.fill: parent
+        focus: !sheetWin.searchMode
+
+        Keys.onEscapePressed: sheetWin.shell.closeOverlays()
+        Keys.onPressed: event => {
+            const alt = !!(event.modifiers & Qt.AltModifier);
+            const ctrl = !!(event.modifiers & Qt.ControlModifier);
+            const shift = !!(event.modifiers & Qt.ShiftModifier);
+            if (alt) {
+                const moveStep = shift ? 16 : 48;
+                if (event.key === Qt.Key_Left || event.key === Qt.Key_H) { sheetWin.nudgeCard(-moveStep, 0); event.accepted = true; return; }
+                if (event.key === Qt.Key_Right || event.key === Qt.Key_L) { sheetWin.nudgeCard(moveStep, 0); event.accepted = true; return; }
+                if (event.key === Qt.Key_Up || event.key === Qt.Key_K) { sheetWin.nudgeCard(0, -moveStep); event.accepted = true; return; }
+                if (event.key === Qt.Key_Down || event.key === Qt.Key_J) { sheetWin.nudgeCard(0, moveStep); event.accepted = true; return; }
+                if (event.key === Qt.Key_0) { sheetWin.dragged = false; sheetWin.dragActive = false; event.accepted = true; return; }
+            }
+            if (ctrl && event.key === Qt.Key_D) { sheetWin.stepRow(8); event.accepted = true; }
+            else if (ctrl && event.key === Qt.Key_U) { sheetWin.stepRow(-8); event.accepted = true; }
+            else if (event.key === Qt.Key_Down || event.key === Qt.Key_J) { sheetWin.stepRow(1); event.accepted = true; }
+            else if (event.key === Qt.Key_Up || event.key === Qt.Key_K) { sheetWin.stepRow(-1); event.accepted = true; }
+            else if (event.key === Qt.Key_PageDown) { sheetWin.stepRow(8); event.accepted = true; }
+            else if (event.key === Qt.Key_PageUp) { sheetWin.stepRow(-8); event.accepted = true; }
+            else if (event.key === Qt.Key_Right || event.key === Qt.Key_L || event.key === Qt.Key_Tab) { sheetWin.stepCategory(1); event.accepted = true; }
+            else if (event.key === Qt.Key_Left || event.key === Qt.Key_H || event.key === Qt.Key_Backtab) { sheetWin.stepCategory(-1); event.accepted = true; }
+            else if (event.key === Qt.Key_G && !shift && sheetWin.filteredBindings.length > 0) { sheetWin.selectedIndex = 0; bindsList.positionViewAtBeginning(); event.accepted = true; }
+            else if (event.key === Qt.Key_G && shift && sheetWin.filteredBindings.length > 0) { sheetWin.selectedIndex = sheetWin.filteredBindings.length - 1; bindsList.positionViewAtEnd(); event.accepted = true; }
+            else if (event.key === Qt.Key_Slash || event.key === Qt.Key_I) { sheetWin.enterSearchMode(); event.accepted = true; }
+            else if (event.key === Qt.Key_Q) { sheetWin.shell.closeOverlays(); event.accepted = true; }
+        }
+    }
+
     GlassCard {
         id: sheetCard
         theme: sheetWin.theme
@@ -261,10 +338,30 @@ PanelWindow {
 
                     Text {
                         anchors.verticalCenter: parent.verticalCenter
-                        text: sheetWin.filteredBindings.length + " live bindings"
+                        text: sheetWin.filteredBindings.length + " live"
                         font.family: sheetWin.theme.monoFamily
                         font.pixelSize: 11
                         color: sheetWin.theme.accent
+                    }
+
+                    Rectangle {
+                        anchors.verticalCenter: parent.verticalCenter
+                        height: 20
+                        width: modeHint.implicitWidth + 14
+                        radius: 10
+                        color: sheetWin.searchMode ? sheetWin.theme.accentFill : sheetWin.theme.buttonBg
+                        border.width: 1
+                        border.color: sheetWin.searchMode ? sheetWin.theme.accentBorder : sheetWin.theme.rimBorder
+                        Text {
+                            id: modeHint
+                            anchors.centerIn: parent
+                            text: sheetWin.searchMode
+                                ? "SEARCH · Esc normal"
+                                : "NORMAL · j/k · h/l · / search"
+                            font.family: sheetWin.theme.monoFamily
+                            font.pixelSize: 10
+                            color: sheetWin.searchMode ? sheetWin.theme.accentInk : sheetWin.theme.muted
+                        }
                     }
                 }
 
@@ -293,8 +390,8 @@ PanelWindow {
                 height: 40
                 radius: sheetWin.theme.controlRadius
                 color: sheetWin.theme.controlBg
-                border.width: 1
-                border.color: sheetWin.theme.rimBorder
+                border.width: sheetWin.searchMode ? 2 : 1
+                border.color: sheetWin.searchMode ? sheetWin.theme.accent : sheetWin.theme.rimBorder
 
                 Row {
                     anchors.fill: parent
@@ -321,13 +418,33 @@ PanelWindow {
                         selectedTextColor: sheetWin.theme.inkOnAccent
                         clip: true
                         text: sheetWin.query
-                        onTextChanged: sheetWin.query = text
-                        Keys.onEscapePressed: sheetWin.shell.closeOverlays()
+                        onActiveFocusChanged: { if (activeFocus) sheetWin.searchMode = true; }
+                        onTextChanged: { sheetWin.query = text; sheetWin.selectedIndex = 0; }
+                        Keys.onEscapePressed: sheetWin.exitSearchMode()
+                        Keys.onReturnPressed: sheetWin.exitSearchMode()
+                        Keys.onEnterPressed: sheetWin.exitSearchMode()
+                        Keys.onPressed: event => {
+                            const ctrl = !!(event.modifiers & Qt.ControlModifier);
+                            const alt = !!(event.modifiers & Qt.AltModifier);
+                            const shift = !!(event.modifiers & Qt.ShiftModifier);
+                            if (alt) {
+                                const moveStep = shift ? 16 : 48;
+                                if (event.key === Qt.Key_Left || event.key === Qt.Key_H) { sheetWin.nudgeCard(-moveStep, 0); event.accepted = true; return; }
+                                if (event.key === Qt.Key_Right || event.key === Qt.Key_L) { sheetWin.nudgeCard(moveStep, 0); event.accepted = true; return; }
+                                if (event.key === Qt.Key_Up || event.key === Qt.Key_K) { sheetWin.nudgeCard(0, -moveStep); event.accepted = true; return; }
+                                if (event.key === Qt.Key_Down || event.key === Qt.Key_J) { sheetWin.nudgeCard(0, moveStep); event.accepted = true; return; }
+                                if (event.key === Qt.Key_0) { sheetWin.dragged = false; sheetWin.dragActive = false; event.accepted = true; return; }
+                            }
+                            if (event.key === Qt.Key_Down || (ctrl && (event.key === Qt.Key_J || event.key === Qt.Key_N))) { sheetWin.stepRow(1); event.accepted = true; }
+                            else if (event.key === Qt.Key_Up || (ctrl && (event.key === Qt.Key_K || event.key === Qt.Key_P))) { sheetWin.stepRow(-1); event.accepted = true; }
+                            else if (event.key === Qt.Key_Tab) { sheetWin.stepCategory(1); event.accepted = true; }
+                            else if (event.key === Qt.Key_Backtab) { sheetWin.stepCategory(-1); event.accepted = true; }
+                        }
 
                         Text {
                             anchors.fill: parent
                             verticalAlignment: Text.AlignVCenter
-                            text: "Filter shortcuts by key or action (e.g. bluetooth, media, super, ctrl)..."
+                            text: "Press / to filter shortcuts (e.g. bluetooth, media, super, ctrl)..."
                             font: parent.font
                             color: sheetWin.theme.muted
                             visible: parent.text.length === 0
@@ -385,12 +502,14 @@ PanelWindow {
 
                 delegate: Rectangle {
                     required property var modelData
+                    required property int index
+                    readonly property bool selected: index === sheetWin.selectedIndex
                     width: bindsList.width
                     height: 42
                     radius: sheetWin.theme.itemRadius
-                    color: sheetWin.theme.controlBg
-                    border.width: 1
-                    border.color: sheetWin.theme.rimBorder
+                    color: selected ? sheetWin.theme.selectedTop : sheetWin.theme.controlBg
+                    border.width: selected ? 2 : 1
+                    border.color: selected ? sheetWin.theme.accent : sheetWin.theme.rimBorder
 
                     // Left: Category pill + Description
                     Row {

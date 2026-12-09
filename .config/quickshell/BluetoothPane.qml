@@ -24,6 +24,7 @@ PanelWindow {
     readonly property bool btEnabled: !!(adapter && adapter.enabled)
     readonly property bool scanning: !!(adapter && adapter.discovering)
     property bool showUnnamed: false
+    property int selectedIndex: 0
     property string autoConnectAddress: ""
     property bool dragged: false
     property bool dragActive: false
@@ -46,11 +47,29 @@ PanelWindow {
 
     onVisibleChanged: {
         if (visible) {
+            selectedIndex = 0;
             dragged = false;
             dragActive = false;
             keyScope.forceActiveFocus();
         }
         syncDiscovery();
+    }
+
+    onDevicesChanged: {
+        if (selectedIndex >= devices.length) selectedIndex = Math.max(0, devices.length - 1);
+    }
+
+    function nudgeCard(dx, dy) {
+        if (!dragged) { cardX = btCard.x; cardY = btCard.y; }
+        dragged = true;
+        cardX = Math.max(12, Math.min(btWin.width - btCard.width - 12, cardX + dx));
+        cardY = Math.max(12, Math.min(btWin.height - btCard.height - 12, cardY + dy));
+    }
+
+    function stepSelection(delta) {
+        if (devices.length <= 0) return;
+        selectedIndex = (selectedIndex + delta + devices.length) % devices.length;
+        devList.positionViewAtIndex(selectedIndex, ListView.Contain);
     }
 
     onBtEnabledChanged: syncDiscovery()
@@ -154,6 +173,45 @@ PanelWindow {
         anchors.fill: parent
         focus: true
         Keys.onEscapePressed: btWin.shell.closeOverlays()
+        Keys.onReturnPressed: {
+            const dev = btWin.devices[btWin.selectedIndex];
+            if (dev) btWin.toggleDevice(dev);
+        }
+        Keys.onEnterPressed: {
+            const dev = btWin.devices[btWin.selectedIndex];
+            if (dev) btWin.toggleDevice(dev);
+        }
+        Keys.onPressed: event => {
+            const alt = !!(event.modifiers & Qt.AltModifier);
+            const shift = !!(event.modifiers & Qt.ShiftModifier);
+            if (alt) {
+                const moveStep = shift ? 16 : 48;
+                if (event.key === Qt.Key_Left || event.key === Qt.Key_H) { btWin.nudgeCard(-moveStep, 0); event.accepted = true; return; }
+                if (event.key === Qt.Key_Right || event.key === Qt.Key_L) { btWin.nudgeCard(moveStep, 0); event.accepted = true; return; }
+                if (event.key === Qt.Key_Up || event.key === Qt.Key_K) { btWin.nudgeCard(0, -moveStep); event.accepted = true; return; }
+                if (event.key === Qt.Key_Down || event.key === Qt.Key_J) { btWin.nudgeCard(0, moveStep); event.accepted = true; return; }
+                if (event.key === Qt.Key_0) { btWin.dragged = false; btWin.dragActive = false; event.accepted = true; return; }
+            }
+            if (event.key === Qt.Key_Down || event.key === Qt.Key_J || event.key === Qt.Key_Tab) { btWin.stepSelection(1); event.accepted = true; }
+            else if (event.key === Qt.Key_Up || event.key === Qt.Key_K || event.key === Qt.Key_Backtab) { btWin.stepSelection(-1); event.accepted = true; }
+            else if (event.key === Qt.Key_G && !shift && btWin.devices.length > 0) { btWin.selectedIndex = 0; devList.positionViewAtIndex(0, ListView.Contain); event.accepted = true; }
+            else if (event.key === Qt.Key_G && shift && btWin.devices.length > 0) { btWin.selectedIndex = btWin.devices.length - 1; devList.positionViewAtIndex(btWin.selectedIndex, ListView.Contain); event.accepted = true; }
+            else if (event.key === Qt.Key_Space) {
+                const dev = btWin.devices[btWin.selectedIndex];
+                if (dev) btWin.toggleDevice(dev);
+                event.accepted = true;
+            } else if (event.key === Qt.Key_X || event.key === Qt.Key_Delete || event.key === Qt.Key_Backspace) {
+                const dev = btWin.devices[btWin.selectedIndex];
+                if (dev && dev.paired && !dev.connected) dev.forget();
+                event.accepted = true;
+            } else if (event.key === Qt.Key_P) {
+                if (btWin.adapter) btWin.adapter.enabled = !btWin.adapter.enabled;
+                event.accepted = true;
+            } else if (event.key === Qt.Key_A) {
+                btWin.showUnnamed = !btWin.showUnnamed;
+                event.accepted = true;
+            }
+        }
     }
 
     GlassCard {
@@ -342,25 +400,30 @@ PanelWindow {
 
                 delegate: Rectangle {
                     required property var modelData
+                    required property int index
+                    readonly property bool selected: index === btWin.selectedIndex
                     readonly property bool busy: btWin.deviceBusy(modelData)
                     readonly property string label: modelData.name || modelData.deviceName || modelData.address
 
                     width: devList.width
                     height: 56
                     radius: btWin.theme.itemRadius
-                    color: modelData.connected
+                    color: modelData.connected || selected
                         ? btWin.theme.selectedTop
                         : devMa.containsMouse
                             ? btWin.theme.buttonHover
                             : btWin.theme.controlBg
-                    border.width: 1
-                    border.color: modelData.connected ? btWin.theme.accentBorder : btWin.theme.rimBorder
+                    border.width: selected ? 2 : 1
+                    border.color: selected
+                        ? btWin.theme.accent
+                        : modelData.connected ? btWin.theme.accentBorder : btWin.theme.rimBorder
 
                     MouseArea {
                         id: devMa
                         anchors.fill: parent
                         hoverEnabled: true
                         cursorShape: Qt.PointingHandCursor
+                        onEntered: btWin.selectedIndex = index
                         onClicked: btWin.toggleDevice(modelData)
                     }
 

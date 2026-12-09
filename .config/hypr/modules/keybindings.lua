@@ -21,6 +21,7 @@ hl.bind(mainMod .. " + space",            qsIpc("toggleLauncher"),      { descri
 hl.bind(mainMod .. " + D",                qsIpc("toggleControlCenter"), { description = "Shell: Pin / unpin Control Center" })
 hl.bind(mainMod .. " + Tab",              qsIpc("toggleOverview"),      { description = "Shell: Workspace & Window Overview" })
 hl.bind(mainMod .. " + B",                qsIpc("toggleBluetooth"),     { description = "Shell: Bluetooth Device Manager" })
+hl.bind(mainMod .. " + A",                qsIpc("toggleMixer"),         { description = "Shell: Sound Mixer" })
 hl.bind(mainMod .. " + N",                qsIpc("toggleNotifications"), { description = "Shell: Notification Center" })
 hl.bind(mainMod .. " + SHIFT + V",        qsIpc("toggleClipboard"),     { description = "Shell: Clipboard History" })
 hl.bind(mainMod .. " + M",                qsIpc("togglePower"),         { description = "Shell: Power & Session Menu" })

@@ -19,15 +19,36 @@ PanelWindow {
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.keyboardFocus: visible ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
 
+    property bool dragged: false
+    property bool dragActive: false
+    property real cardX: 0
+    property real cardY: 76
+    property real dragGrabX: 0
+    property real dragGrabY: 0
+
+    Region { id: cardMask; item: statsCard }
+    Region { id: fullMask; item: statsWin.contentItem }
+    mask: Region { regions: !statsWin.visible ? [] : (statsWin.dragged && !statsWin.dragActive) ? [cardMask] : [fullMask] }
+
     onVisibleChanged: {
         if (visible) {
+            dragged = false;
+            dragActive = false;
             sys.refreshControls();
             keyScope.forceActiveFocus();
         }
     }
 
+    function nudgeCard(dx, dy) {
+        if (!dragged) { cardX = statsCard.x; cardY = statsCard.y; }
+        dragged = true;
+        cardX = Math.max(12, Math.min(statsWin.width - statsCard.width - 12, cardX + dx));
+        cardY = Math.max(12, Math.min(statsWin.height - statsCard.height - 12, cardY + dy));
+    }
+
     Rectangle {
         anchors.fill: parent
+        visible: !statsWin.dragged
         color: statsWin.theme.backdrop
         MouseArea {
             anchors.fill: parent
@@ -40,18 +61,50 @@ PanelWindow {
         anchors.fill: parent
         focus: true
         Keys.onEscapePressed: statsWin.shell.closeOverlays()
+        Keys.onPressed: event => {
+            const alt = !!(event.modifiers & Qt.AltModifier);
+            const shift = !!(event.modifiers & Qt.ShiftModifier);
+            if (alt) {
+                const moveStep = shift ? 16 : 48;
+                if (event.key === Qt.Key_Left || event.key === Qt.Key_H) { statsWin.nudgeCard(-moveStep, 0); event.accepted = true; return; }
+                if (event.key === Qt.Key_Right || event.key === Qt.Key_L) { statsWin.nudgeCard(moveStep, 0); event.accepted = true; return; }
+                if (event.key === Qt.Key_Up || event.key === Qt.Key_K) { statsWin.nudgeCard(0, -moveStep); event.accepted = true; return; }
+                if (event.key === Qt.Key_Down || event.key === Qt.Key_J) { statsWin.nudgeCard(0, moveStep); event.accepted = true; return; }
+                if (event.key === Qt.Key_0) { statsWin.dragged = false; statsWin.dragActive = false; event.accepted = true; return; }
+            }
+            if (event.key === Qt.Key_R) { statsWin.sys.refreshControls(); event.accepted = true; }
+        }
     }
 
     GlassCard {
+        id: statsCard
         theme: statsWin.theme
         highlighted: true
-        anchors.horizontalCenter: parent.horizontalCenter
-        anchors.top: parent.top
-        anchors.topMargin: 76
         width: 420
         height: statsCol.implicitHeight + 36
+        x: statsWin.dragged ? statsWin.cardX : Math.round((parent.width - width) / 2)
+        y: statsWin.dragged ? statsWin.cardY : 76
 
-        MouseArea { anchors.fill: parent }
+        MouseArea {
+            anchors.fill: parent
+            cursorShape: statsWin.dragActive ? Qt.ClosedHandCursor : Qt.ArrowCursor
+            onPressed: mouse => {
+                const pt = mapToItem(statsWin.contentItem, mouse.x, mouse.y);
+                if (!statsWin.dragged) { statsWin.cardX = statsCard.x; statsWin.cardY = statsCard.y; }
+                statsWin.dragGrabX = pt.x - statsCard.x;
+                statsWin.dragGrabY = pt.y - statsCard.y;
+                statsWin.dragActive = true;
+            }
+            onPositionChanged: mouse => {
+                if (!pressed) return;
+                const pt = mapToItem(statsWin.contentItem, mouse.x, mouse.y);
+                statsWin.dragged = true;
+                statsWin.cardX = Math.max(12, Math.min(statsWin.width - statsCard.width - 12, pt.x - statsWin.dragGrabX));
+                statsWin.cardY = Math.max(12, Math.min(statsWin.height - statsCard.height - 12, pt.y - statsWin.dragGrabY));
+            }
+            onReleased: statsWin.dragActive = false
+            onDoubleClicked: { statsWin.dragged = false; statsWin.dragActive = false; }
+        }
 
         Column {
             id: statsCol

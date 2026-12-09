@@ -16,6 +16,7 @@ PanelWindow {
 
     property bool hoverExpanded: false
     property bool pinnedExpanded: false
+    property string focusId: "wifi"
     property bool pillDragging: false
     property bool overviewDragging: false
     property bool customPos: false
@@ -27,6 +28,13 @@ PanelWindow {
     property real dragPressY: 0
 
     readonly property bool expanded: (hoverExpanded || pinnedExpanded || overviewDragging) && !pillDragging && shell.activeOverlay === ""
+
+    onPinnedExpandedChanged: {
+        if (pinnedExpanded) {
+            focusId = "wifi";
+            barKeyScope.forceActiveFocus();
+        }
+    }
 
     function togglePinned() {
         if (pinnedExpanded) {
@@ -45,6 +53,77 @@ PanelWindow {
         shell.toggleOverlay(name);
     }
 
+    function nudgePosition(dx, dy) {
+        const w = bar.expanded ? overviewCard.width : compactPill.width;
+        const h = bar.expanded ? overviewCard.height : compactPill.height;
+        const curX = bar.customPos ? bar.pillX : Math.round((bar.width - w) / 2);
+        const curY = bar.customPos ? bar.pillY : bar.theme.barTopMargin;
+        bar.customPos = true;
+        bar.pillX = Math.max(12, Math.min(bar.width - w - 12, curX + dx));
+        bar.pillY = Math.max(8, Math.min(bar.height - h - 12, curY + dy));
+    }
+
+    function focusNodes() {
+        const nodes = ["dnd", "bell", "weather", "wifi", "sound", "stats", "clip", "bt", "power"];
+        if (bar.sys.mediaPlayer) nodes.push("prev", "play", "next");
+        return nodes;
+    }
+
+    function cycleFocus(step) {
+        const nodes = focusNodes();
+        const idx = nodes.indexOf(focusId);
+        const next = idx < 0 ? 0 : (idx + step + nodes.length) % nodes.length;
+        focusId = nodes[next];
+    }
+
+    function moveFocus(dir) {
+        const hasMedia = !!bar.sys.mediaPlayer;
+        const map = {
+            dnd:     { right: "bell",  down: "weather" },
+            bell:    { left: "dnd",    down: "stats" },
+            weather: { up: "dnd",      right: "wifi",   down: hasMedia ? "prev" : "dnd" },
+            wifi:    { up: "dnd",      left: "weather", right: "sound", down: "clip" },
+            sound:   { up: "bell",     left: "wifi",    right: "stats", down: "bt" },
+            stats:   { up: "bell",     left: "sound",   down: "power" },
+            clip:    { up: "wifi",     left: "weather", right: "bt",    down: hasMedia ? "prev" : "wifi" },
+            bt:      { up: "sound",    left: "clip",    right: "power", down: hasMedia ? "play" : "sound" },
+            power:   { up: "stats",    left: "bt",      down: hasMedia ? "next" : "stats" },
+            prev:    { up: "clip",     right: "play" },
+            play:    { up: "bt",       left: "prev",    right: "next" },
+            next:    { up: "power",    left: "play" },
+        };
+        const cur = map[focusId];
+        if (cur && cur[dir]) focusId = cur[dir];
+    }
+
+    function activateFocused(secondary) {
+        if (focusId === "dnd") bar.notifs.dnd = !bar.notifs.dnd;
+        else if (focusId === "bell") bar.openOverlayFromBar("notifications");
+        else if (focusId === "weather") bar.sys.refreshWeather();
+        else if (focusId === "wifi") {
+            if (secondary) bar.openOverlayFromBar("speedtest");
+            else bar.sys.toggleWifi();
+        } else if (focusId === "sound") {
+            if (secondary) bar.sys.toggleAudioMute();
+            else bar.openOverlayFromBar("mixer");
+        } else if (focusId === "stats") bar.openOverlayFromBar("stats");
+        else if (focusId === "clip") {
+            if (secondary) {
+                bar.hoverExpanded = false;
+                bar.pinnedExpanded = false;
+                bar.shell.screenshotRegion();
+            } else {
+                bar.openOverlayFromBar("clipboard");
+            }
+        } else if (focusId === "bt") {
+            if (secondary) bar.sys.toggleBluetooth();
+            else bar.openOverlayFromBar("bluetooth");
+        } else if (focusId === "power") bar.openOverlayFromBar("power");
+        else if (focusId === "prev") bar.sys.mediaPrev();
+        else if (focusId === "play") bar.sys.mediaToggle();
+        else if (focusId === "next") bar.sys.mediaNext();
+    }
+
     // Show even when the compact bar is hidden (Super+Ctrl+Shift+F) or in fullscreen if pinned via Super+D
     visible: pinnedExpanded || (shell.barVisible && (!hypr.isFullscreen || expanded || shell.activeOverlay !== ""))
 
@@ -60,6 +139,55 @@ PanelWindow {
 
     WlrLayershell.namespace: "darkrader-bar"
     WlrLayershell.layer: WlrLayer.Top
+    WlrLayershell.keyboardFocus: bar.pinnedExpanded && bar.shell.activeOverlay === "" ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
+
+    Item {
+        id: barKeyScope
+        anchors.fill: parent
+        focus: bar.pinnedExpanded && bar.shell.activeOverlay === ""
+
+        Keys.onEscapePressed: {
+            bar.pinnedExpanded = false;
+            bar.hoverExpanded = false;
+        }
+        Keys.onReturnPressed: event => {
+            bar.activateFocused(!!(event.modifiers & Qt.ShiftModifier));
+            event.accepted = true;
+        }
+        Keys.onEnterPressed: event => {
+            bar.activateFocused(!!(event.modifiers & Qt.ShiftModifier));
+            event.accepted = true;
+        }
+        Keys.onPressed: event => {
+            const alt = !!(event.modifiers & Qt.AltModifier);
+            const shift = !!(event.modifiers & Qt.ShiftModifier);
+            const step = shift ? 16 : 48;
+
+            if (alt) {
+                if (event.key === Qt.Key_Left || event.key === Qt.Key_H) { bar.nudgePosition(-step, 0); event.accepted = true; return; }
+                if (event.key === Qt.Key_Right || event.key === Qt.Key_L) { bar.nudgePosition(step, 0); event.accepted = true; return; }
+                if (event.key === Qt.Key_Up || event.key === Qt.Key_K) { bar.nudgePosition(0, -step); event.accepted = true; return; }
+                if (event.key === Qt.Key_Down || event.key === Qt.Key_J) { bar.nudgePosition(0, step); event.accepted = true; return; }
+                if (event.key === Qt.Key_0) { bar.resetPosition(); event.accepted = true; return; }
+            }
+
+            if (event.key === Qt.Key_Left || event.key === Qt.Key_H) { bar.moveFocus("left"); event.accepted = true; }
+            else if (event.key === Qt.Key_Right || event.key === Qt.Key_L) { bar.moveFocus("right"); event.accepted = true; }
+            else if (event.key === Qt.Key_Up || event.key === Qt.Key_K) { bar.moveFocus("up"); event.accepted = true; }
+            else if (event.key === Qt.Key_Down || event.key === Qt.Key_J) { bar.moveFocus("down"); event.accepted = true; }
+            else if (event.key === Qt.Key_Tab) { bar.cycleFocus(1); event.accepted = true; }
+            else if (event.key === Qt.Key_Backtab) { bar.cycleFocus(-1); event.accepted = true; }
+            else if (event.key === Qt.Key_Space) { bar.activateFocused(shift); event.accepted = true; }
+            else if (event.key === Qt.Key_Plus || event.key === Qt.Key_Equal) { bar.sys.adjustAudioVolume(0.05); event.accepted = true; }
+            else if (event.key === Qt.Key_Minus) { bar.sys.adjustAudioVolume(-0.05); event.accepted = true; }
+            else if (event.key === Qt.Key_M) { bar.sys.toggleAudioMute(); event.accepted = true; }
+            else if (event.key >= Qt.Key_1 && event.key <= Qt.Key_9) {
+                const ws = bar.hypr.currentMonitorWorkspaces[event.key - Qt.Key_1];
+                if (ws) bar.hypr.focusWorkspace(ws.id);
+                event.accepted = true;
+            }
+        }
+    }
 
     Region { id: compactMask; item: compactPill }
     Region { id: overviewMask; item: overviewCard }
@@ -281,16 +409,17 @@ PanelWindow {
 
                 // Top-left circular button: Moon (Do Not Disturb toggle)
                 Rectangle {
+                    readonly property bool kbdFocused: bar.pinnedExpanded && bar.focusId === "dnd"
                     anchors.left: parent.left
                     anchors.top: parent.top
                     width: 44
                     height: 44
                     radius: 22
-                    color: dndBtnMa.containsMouse
+                    color: dndBtnMa.containsMouse || kbdFocused
                         ? bar.theme.buttonHover
                         : bar.notifs.dnd ? bar.theme.purpleFill : bar.theme.buttonBg
-                    border.width: bar.notifs.dnd ? 1 : 0
-                    border.color: bar.theme.purple
+                    border.width: kbdFocused ? 2 : (bar.notifs.dnd ? 1 : 0)
+                    border.color: kbdFocused ? bar.theme.accent : bar.theme.purple
 
                     Text {
                         anchors.centerIn: parent
@@ -336,12 +465,15 @@ PanelWindow {
 
                 // Top-right circular button: Bell (Notification Center)
                 Rectangle {
+                    readonly property bool kbdFocused: bar.pinnedExpanded && bar.focusId === "bell"
                     anchors.right: parent.right
                     anchors.top: parent.top
                     width: 44
                     height: 44
                     radius: 22
-                    color: bellBtnMa.containsMouse ? bar.theme.buttonHover : bar.theme.buttonBg
+                    color: bellBtnMa.containsMouse || kbdFocused ? bar.theme.buttonHover : bar.theme.buttonBg
+                    border.width: kbdFocused ? 2 : 0
+                    border.color: bar.theme.accent
 
                     Text {
                         anchors.centerIn: parent
@@ -382,6 +514,7 @@ PanelWindow {
                 GlassCard {
                     theme: bar.theme
                     warmTile: true
+                    highlighted: bar.pinnedExpanded && bar.focusId === "weather"
                     radius: 21
                     width: parent.width - controlsSurface.width - 14
                     height: controlsSurface.height
@@ -492,10 +625,13 @@ PanelWindow {
 
                         // 1. Wi-Fi / Network (left-click toggles Wi-Fi; right-click runs Speedtest)
                         Rectangle {
+                            readonly property bool kbdFocused: bar.pinnedExpanded && bar.focusId === "wifi"
                             width: 54; height: 54; radius: 16
-                            color: wifiTileMa.containsMouse
+                            color: wifiTileMa.containsMouse || kbdFocused
                                 ? bar.theme.buttonHover
                                 : bar.sys.wifiEnabled ? bar.theme.accentFill : bar.theme.buttonBg
+                            border.width: kbdFocused ? 2 : 0
+                            border.color: bar.theme.accent
                             Text {
                                 anchors.centerIn: parent
                                 text: bar.sys.networkType === "ethernet" ? "󰈀" : (bar.sys.wifiEnabled ? "󰤨" : "󰤭")
@@ -515,10 +651,13 @@ PanelWindow {
 
                         // 2. Sound (click = Audio Mixer, scroll = volume ±5%, right-click = mute)
                         Rectangle {
+                            readonly property bool kbdFocused: bar.pinnedExpanded && bar.focusId === "sound"
                             width: 54; height: 54; radius: 16
-                            color: soundTileMa.containsMouse
+                            color: soundTileMa.containsMouse || kbdFocused
                                 ? bar.theme.buttonHover
                                 : bar.sys.audioMuted ? bar.theme.powerFill : bar.theme.buttonBg
+                            border.width: kbdFocused ? 2 : 0
+                            border.color: bar.theme.accent
                             Text {
                                 anchors.centerIn: parent
                                 text: bar.sys.audioMuted ? "󰖁" : "󰕾"
@@ -539,8 +678,11 @@ PanelWindow {
 
                         // 3. System Stats (click = CPU/RAM/Battery stats popup)
                         Rectangle {
+                            readonly property bool kbdFocused: bar.pinnedExpanded && bar.focusId === "stats"
                             width: 54; height: 54; radius: 16
-                            color: statsTileMa.containsMouse ? bar.theme.buttonHover : bar.theme.buttonBg
+                            color: statsTileMa.containsMouse || kbdFocused ? bar.theme.buttonHover : bar.theme.buttonBg
+                            border.width: kbdFocused ? 2 : 0
+                            border.color: bar.theme.accent
                             Text {
                                 anchors.centerIn: parent
                                 text: "󰄪"
@@ -556,8 +698,11 @@ PanelWindow {
 
                         // 4. Clipboard History (left-click = Clipboard, right-click = Region Screenshot)
                         Rectangle {
+                            readonly property bool kbdFocused: bar.pinnedExpanded && bar.focusId === "clip"
                             width: 54; height: 54; radius: 16
-                            color: clipTileMa.containsMouse ? bar.theme.buttonHover : bar.theme.buttonBg
+                            color: clipTileMa.containsMouse || kbdFocused ? bar.theme.buttonHover : bar.theme.buttonBg
+                            border.width: kbdFocused ? 2 : 0
+                            border.color: bar.theme.accent
                             Text {
                                 anchors.centerIn: parent
                                 text: "󰅌"
@@ -582,10 +727,13 @@ PanelWindow {
 
                         // 5. Bluetooth (left-click = Bluetooth Device Picker, right-click = toggle power)
                         Rectangle {
+                            readonly property bool kbdFocused: bar.pinnedExpanded && bar.focusId === "bt"
                             width: 54; height: 54; radius: 16
-                            color: btTileMa.containsMouse
+                            color: btTileMa.containsMouse || kbdFocused
                                 ? bar.theme.buttonHover
                                 : bar.sys.bluetoothPowered ? bar.theme.accentFill : bar.theme.buttonBg
+                            border.width: kbdFocused ? 2 : 0
+                            border.color: bar.theme.accent
                             Text {
                                 anchors.centerIn: parent
                                 text: bar.sys.bluetoothPowered ? "󰂯" : "󰂲"
@@ -605,8 +753,11 @@ PanelWindow {
 
                         // 6. Power Menu (soft coral-red tint)
                         Rectangle {
+                            readonly property bool kbdFocused: bar.pinnedExpanded && bar.focusId === "power"
                             width: 54; height: 54; radius: 16
-                            color: pwrTileMa.containsMouse ? bar.theme.powerFillHover : bar.theme.powerFill
+                            color: pwrTileMa.containsMouse || kbdFocused ? bar.theme.powerFillHover : bar.theme.powerFill
+                            border.width: kbdFocused ? 2 : 0
+                            border.color: bar.theme.red
                             Text {
                                 anchors.centerIn: parent
                                 text: "⏻"
@@ -708,22 +859,31 @@ PanelWindow {
                                 spacing: 6
 
                                 Rectangle {
+                                    readonly property bool kbdFocused: bar.pinnedExpanded && bar.focusId === "prev"
                                     width: 28; height: 28; radius: 10
-                                    color: prevMa.containsMouse ? bar.theme.buttonHover : "transparent"
+                                    color: prevMa.containsMouse || kbdFocused ? bar.theme.buttonHover : "transparent"
+                                    border.width: kbdFocused ? 2 : 0
+                                    border.color: bar.theme.accent
                                     Text { anchors.centerIn: parent; text: "󰒮"; font.family: bar.theme.monoFamily; font.pixelSize: 14; color: bar.theme.text }
                                     MouseArea { id: prevMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: bar.sys.mediaPrev() }
                                 }
 
                                 Rectangle {
+                                    readonly property bool kbdFocused: bar.pinnedExpanded && bar.focusId === "play"
                                     width: 34; height: 34; radius: 11
-                                    color: playMa.containsMouse ? bar.theme.accentFillHover : bar.theme.accentFill
+                                    color: playMa.containsMouse || kbdFocused ? bar.theme.accentFillHover : bar.theme.accentFill
+                                    border.width: kbdFocused ? 2 : 0
+                                    border.color: bar.theme.accent
                                     Text { anchors.centerIn: parent; text: bar.sys.mediaPlaying ? "󰏤" : "󰐊"; font.family: bar.theme.monoFamily; font.pixelSize: 15; color: bar.theme.accentInk }
                                     MouseArea { id: playMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: bar.sys.mediaToggle() }
                                 }
 
                                 Rectangle {
+                                    readonly property bool kbdFocused: bar.pinnedExpanded && bar.focusId === "next"
                                     width: 28; height: 28; radius: 10
-                                    color: nextMa.containsMouse ? bar.theme.buttonHover : "transparent"
+                                    color: nextMa.containsMouse || kbdFocused ? bar.theme.buttonHover : "transparent"
+                                    border.width: kbdFocused ? 2 : 0
+                                    border.color: bar.theme.accent
                                     Text { anchors.centerIn: parent; text: "󰒭"; font.family: bar.theme.monoFamily; font.pixelSize: 14; color: bar.theme.text }
                                     MouseArea { id: nextMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: bar.sys.mediaNext() }
                                 }

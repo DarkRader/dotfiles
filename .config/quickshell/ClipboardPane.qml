@@ -55,6 +55,13 @@ PanelWindow {
         if (selectedIndex >= filtered.length) selectedIndex = Math.max(0, filtered.length - 1);
     }
 
+    function nudgeCard(dx, dy) {
+        if (!dragged) { cardX = clipCard.x; cardY = clipCard.y; }
+        dragged = true;
+        cardX = Math.max(12, Math.min(clipWin.width - clipCard.width - 12, cardX + dx));
+        cardY = Math.max(12, Math.min(clipWin.height - clipCard.height - 12, cardY + dy));
+    }
+
     function selectEntry(entry) {
         if (!entry) return;
         shell.closeOverlays();
@@ -235,20 +242,34 @@ PanelWindow {
                     onTextChanged: { clipWin.query = text; clipWin.selectedIndex = 0; }
 
                     Keys.onEscapePressed: clipWin.shell.closeOverlays()
-                    Keys.onDownPressed: {
-                        if (clipWin.filtered.length > 0) {
-                            clipWin.selectedIndex = (clipWin.selectedIndex + 1) % clipWin.filtered.length;
-                            clipList.positionViewAtIndex(clipWin.selectedIndex, ListView.Contain);
-                        }
-                    }
-                    Keys.onUpPressed: {
-                        if (clipWin.filtered.length > 0) {
-                            clipWin.selectedIndex = (clipWin.selectedIndex - 1 + clipWin.filtered.length) % clipWin.filtered.length;
-                            clipList.positionViewAtIndex(clipWin.selectedIndex, ListView.Contain);
-                        }
-                    }
                     Keys.onReturnPressed: clipWin.selectEntry(clipWin.filtered[clipWin.selectedIndex])
                     Keys.onEnterPressed: clipWin.selectEntry(clipWin.filtered[clipWin.selectedIndex])
+                    Keys.onPressed: event => {
+                        const alt = !!(event.modifiers & Qt.AltModifier);
+                        const ctrl = !!(event.modifiers & Qt.ControlModifier);
+                        const shift = !!(event.modifiers & Qt.ShiftModifier);
+                        if (alt) {
+                            const moveStep = shift ? 16 : 48;
+                            if (event.key === Qt.Key_Left || event.key === Qt.Key_H) { clipWin.nudgeCard(-moveStep, 0); event.accepted = true; return; }
+                            if (event.key === Qt.Key_Right || event.key === Qt.Key_L) { clipWin.nudgeCard(moveStep, 0); event.accepted = true; return; }
+                            if (event.key === Qt.Key_Up || event.key === Qt.Key_K) { clipWin.nudgeCard(0, -moveStep); event.accepted = true; return; }
+                            if (event.key === Qt.Key_Down || event.key === Qt.Key_J) { clipWin.nudgeCard(0, moveStep); event.accepted = true; return; }
+                            if (event.key === Qt.Key_0) { clipWin.dragged = false; clipWin.dragActive = false; event.accepted = true; return; }
+                        }
+                        if (event.key === Qt.Key_Down || (ctrl && (event.key === Qt.Key_J || event.key === Qt.Key_N))) {
+                            if (clipWin.filtered.length > 0) {
+                                clipWin.selectedIndex = (clipWin.selectedIndex + 1) % clipWin.filtered.length;
+                                clipList.positionViewAtIndex(clipWin.selectedIndex, ListView.Contain);
+                            }
+                            event.accepted = true;
+                        } else if (event.key === Qt.Key_Up || (ctrl && (event.key === Qt.Key_K || event.key === Qt.Key_P))) {
+                            if (clipWin.filtered.length > 0) {
+                                clipWin.selectedIndex = (clipWin.selectedIndex - 1 + clipWin.filtered.length) % clipWin.filtered.length;
+                                clipList.positionViewAtIndex(clipWin.selectedIndex, ListView.Contain);
+                            }
+                            event.accepted = true;
+                        }
+                    }
 
                     Text {
                         anchors.fill: parent

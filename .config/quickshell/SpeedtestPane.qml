@@ -161,14 +161,40 @@ PanelWindow {
         }
     }
 
+    function nudgeCard(dx, dy) {
+        if (!dragged) { cardX = speedCard.x; cardY = speedCard.y; }
+        dragged = true;
+        cardX = Math.max(12, Math.min(speedWin.width - speedCard.width - 12, cardX + dx));
+        cardY = Math.max(12, Math.min(speedWin.height - speedCard.height - 12, cardY + dy));
+    }
+
     Item {
         id: keyScope
         anchors.fill: parent
         focus: true
         Keys.onEscapePressed: speedWin.shell.closeOverlays()
+        Keys.onReturnPressed: speedWin.running ? speedWin.stopTest() : speedWin.startTest()
+        Keys.onEnterPressed: speedWin.running ? speedWin.stopTest() : speedWin.startTest()
         Keys.onPressed: event => {
+            const alt = !!(event.modifiers & Qt.AltModifier);
+            const shift = !!(event.modifiers & Qt.ShiftModifier);
+            if (alt) {
+                const moveStep = shift ? 16 : 48;
+                if (event.key === Qt.Key_Left || event.key === Qt.Key_H) { speedWin.nudgeCard(-moveStep, 0); event.accepted = true; return; }
+                if (event.key === Qt.Key_Right || event.key === Qt.Key_L) { speedWin.nudgeCard(moveStep, 0); event.accepted = true; return; }
+                if (event.key === Qt.Key_Up || event.key === Qt.Key_K) { speedWin.nudgeCard(0, -moveStep); event.accepted = true; return; }
+                if (event.key === Qt.Key_Down || event.key === Qt.Key_J) { speedWin.nudgeCard(0, moveStep); event.accepted = true; return; }
+                if (event.key === Qt.Key_0) { speedWin.dragged = false; speedWin.dragActive = false; event.accepted = true; return; }
+            }
             if (event.key === Qt.Key_R && !speedWin.running) {
                 speedWin.startTest();
+                event.accepted = true;
+            } else if (event.key === Qt.Key_Space) {
+                if (speedWin.running) speedWin.stopTest();
+                else speedWin.startTest();
+                event.accepted = true;
+            } else if ((event.key === Qt.Key_Y || event.key === Qt.Key_C) && speedWin.phase === "done") {
+                speedWin.copySummary();
                 event.accepted = true;
             }
         }

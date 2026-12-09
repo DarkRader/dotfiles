@@ -20,6 +20,7 @@ PanelWindow {
     WlrLayershell.keyboardFocus: visible ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
 
     property int selectedIndex: 0
+    property int selectedWinIndex: -1
 
     onVisibleChanged: {
         if (visible) {
@@ -27,15 +28,55 @@ PanelWindow {
             const list = hypr.currentMonitorWorkspaces;
             const idx = list.findIndex(w => w.id === hypr.activeWorkspaceId);
             selectedIndex = idx >= 0 ? idx : 0;
+            selectedWinIndex = -1;
             keyScope.forceActiveFocus();
+            ensureCardVisible();
+        }
+    }
+
+    function ensureCardVisible() {
+        const cardW = 244 + 14;
+        const targetX = selectedIndex * cardW;
+        if (targetX < wsFlick.contentX) wsFlick.contentX = targetX;
+        else if (targetX + 244 > wsFlick.contentX + wsFlick.width) {
+            wsFlick.contentX = Math.max(0, targetX + 244 - wsFlick.width);
+        }
+    }
+
+    function currentWsClients() {
+        const ws = hypr.currentMonitorWorkspaces[selectedIndex];
+        return ws ? hypr.clientsForWorkspace(ws.id) : [];
+    }
+
+    function stepWorkspace(delta) {
+        const n = hypr.currentMonitorWorkspaces.length;
+        if (n <= 0) return;
+        selectedIndex = (selectedIndex + delta + n) % n;
+        selectedWinIndex = -1;
+        ensureCardVisible();
+    }
+
+    function stepWindow(delta) {
+        const clients = currentWsClients();
+        if (clients.length <= 0) {
+            selectedWinIndex = -1;
+            return;
+        }
+        if (selectedWinIndex < 0) {
+            selectedWinIndex = delta > 0 ? 0 : clients.length - 1;
+        } else {
+            selectedWinIndex = (selectedWinIndex + delta + clients.length) % clients.length;
         }
     }
 
     function jumpToSelected() {
         const list = hypr.currentMonitorWorkspaces;
         const ws = list[selectedIndex];
+        const clients = ws ? hypr.clientsForWorkspace(ws.id) : [];
+        const win = (selectedWinIndex >= 0 && selectedWinIndex < clients.length) ? clients[selectedWinIndex] : null;
         shell.closeOverlays();
-        if (ws) hypr.focusWorkspace(ws.id);
+        if (win) hypr.focusWindow(win.address, win.workspaceId);
+        else if (ws) hypr.focusWorkspace(ws.id);
     }
 
     Rectangle {
@@ -55,26 +96,32 @@ PanelWindow {
         Keys.onEscapePressed: overview.shell.closeOverlays()
         Keys.onReturnPressed: overview.jumpToSelected()
         Keys.onEnterPressed: overview.jumpToSelected()
-        Keys.onLeftPressed: {
-            const n = overview.hypr.currentMonitorWorkspaces.length;
-            if (n > 0) overview.selectedIndex = (overview.selectedIndex - 1 + n) % n;
-        }
-        Keys.onRightPressed: {
-            const n = overview.hypr.currentMonitorWorkspaces.length;
-            if (n > 0) overview.selectedIndex = (overview.selectedIndex + 1) % n;
-        }
+        Keys.onLeftPressed: overview.stepWorkspace(-1)
+        Keys.onRightPressed: overview.stepWorkspace(1)
+        Keys.onDownPressed: overview.stepWindow(1)
+        Keys.onUpPressed: overview.stepWindow(-1)
         Keys.onPressed: event => {
             const n = overview.hypr.currentMonitorWorkspaces.length;
-            if (event.key === Qt.Key_H && n > 0) {
-                overview.selectedIndex = (overview.selectedIndex - 1 + n) % n;
+            if (event.key === Qt.Key_H || event.key === Qt.Key_Backtab) {
+                overview.stepWorkspace(-1);
                 event.accepted = true;
-            } else if (event.key === Qt.Key_L && n > 0) {
-                overview.selectedIndex = (overview.selectedIndex + 1) % n;
+            } else if (event.key === Qt.Key_L || event.key === Qt.Key_Tab) {
+                overview.stepWorkspace(1);
+                event.accepted = true;
+            } else if (event.key === Qt.Key_J) {
+                overview.stepWindow(1);
+                event.accepted = true;
+            } else if (event.key === Qt.Key_K) {
+                overview.stepWindow(-1);
+                event.accepted = true;
+            } else if (event.key === Qt.Key_Space) {
+                overview.jumpToSelected();
                 event.accepted = true;
             } else if (event.key >= Qt.Key_1 && event.key <= Qt.Key_9) {
                 const idx = event.key - Qt.Key_1;
                 if (idx < n) {
                     overview.selectedIndex = idx;
+                    overview.selectedWinIndex = -1;
                     overview.jumpToSelected();
                 }
                 event.accepted = true;
@@ -110,7 +157,7 @@ PanelWindow {
 
                 Text {
                     anchors.verticalCenter: parent.verticalCenter
-                    text: "Arrows / H-L / 1-9 · Enter to jump · Esc to close"
+                    text: "←/→ or h/l workspace · ↑/↓ or j/k window · 1-9 · Enter jump"
                     font.family: overview.theme.fontFamily
                     font.pixelSize: overview.theme.smallSize
                     color: overview.theme.secondary
@@ -118,6 +165,7 @@ PanelWindow {
             }
 
             Flickable {
+                id: wsFlick
                 width: parent.width
                 height: parent.height - 40
                 contentWidth: cardsRow.implicitWidth
@@ -206,12 +254,16 @@ PanelWindow {
 
                                         Rectangle {
                                             required property var modelData
+                                            required property int index
+                                            readonly property bool winFocused: wsCard.isSelected && index === overview.selectedWinIndex
                                             width: parent.width
                                             height: 40
                                             radius: 11
-                                            color: winMa.containsMouse ? overview.theme.buttonHover : overview.theme.buttonBg
-                                            border.width: 1
-                                            border.color: overview.theme.rimBorder
+                                            color: winFocused
+                                                ? overview.theme.accentFill
+                                                : winMa.containsMouse ? overview.theme.buttonHover : overview.theme.buttonBg
+                                            border.width: winFocused ? 2 : 1
+                                            border.color: winFocused ? overview.theme.accent : overview.theme.rimBorder
 
                                             Column {
                                                 anchors.fill: parent

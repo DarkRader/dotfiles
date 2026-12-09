@@ -70,6 +70,13 @@ PanelWindow {
         } catch (e) {}
     }
 
+    function nudgeCard(dx, dy) {
+        if (!dragged) { cardX = card.x; cardY = card.y; }
+        dragged = true;
+        cardX = Math.max(12, Math.min(launcher.width - card.width - 12, cardX + dx));
+        cardY = Math.max(12, Math.min(launcher.height - card.height - 12, cardY + dy));
+    }
+
     onVisibleChanged: {
         if (visible) {
             query = "";
@@ -401,28 +408,27 @@ PanelWindow {
                         }
 
                         Keys.onEscapePressed: launcher.shell.closeOverlays()
-                        Keys.onDownPressed: {
-                            if (launcher.results.length > 0) {
-                                launcher.selectedIndex = (launcher.selectedIndex + 1) % launcher.results.length;
-                                resultsList.positionViewAtIndex(launcher.selectedIndex, ListView.Contain);
-                            }
-                        }
-                        Keys.onUpPressed: {
-                            if (launcher.results.length > 0) {
-                                launcher.selectedIndex = (launcher.selectedIndex - 1 + launcher.results.length) % launcher.results.length;
-                                resultsList.positionViewAtIndex(launcher.selectedIndex, ListView.Contain);
-                            }
-                        }
                         Keys.onReturnPressed: launcher.activateItem(launcher.results[launcher.selectedIndex])
                         Keys.onEnterPressed: launcher.activateItem(launcher.results[launcher.selectedIndex])
                         Keys.onPressed: event => {
-                            if ((event.modifiers & Qt.ControlModifier) && event.key === Qt.Key_N) {
+                            const alt = !!(event.modifiers & Qt.AltModifier);
+                            const ctrl = !!(event.modifiers & Qt.ControlModifier);
+                            const shift = !!(event.modifiers & Qt.ShiftModifier);
+                            if (alt) {
+                                const moveStep = shift ? 16 : 48;
+                                if (event.key === Qt.Key_Left || event.key === Qt.Key_H) { launcher.nudgeCard(-moveStep, 0); event.accepted = true; return; }
+                                if (event.key === Qt.Key_Right || event.key === Qt.Key_L) { launcher.nudgeCard(moveStep, 0); event.accepted = true; return; }
+                                if (event.key === Qt.Key_Up || event.key === Qt.Key_K) { launcher.nudgeCard(0, -moveStep); event.accepted = true; return; }
+                                if (event.key === Qt.Key_Down || event.key === Qt.Key_J) { launcher.nudgeCard(0, moveStep); event.accepted = true; return; }
+                                if (event.key === Qt.Key_0) { launcher.dragged = false; launcher.dragActive = false; event.accepted = true; return; }
+                            }
+                            if (event.key === Qt.Key_Down || (ctrl && (event.key === Qt.Key_N || event.key === Qt.Key_J))) {
                                 if (launcher.results.length > 0) {
                                     launcher.selectedIndex = (launcher.selectedIndex + 1) % launcher.results.length;
                                     resultsList.positionViewAtIndex(launcher.selectedIndex, ListView.Contain);
                                 }
                                 event.accepted = true;
-                            } else if ((event.modifiers & Qt.ControlModifier) && event.key === Qt.Key_P) {
+                            } else if (event.key === Qt.Key_Up || (ctrl && (event.key === Qt.Key_P || event.key === Qt.Key_K))) {
                                 if (launcher.results.length > 0) {
                                     launcher.selectedIndex = (launcher.selectedIndex - 1 + launcher.results.length) % launcher.results.length;
                                     resultsList.positionViewAtIndex(launcher.selectedIndex, ListView.Contain);

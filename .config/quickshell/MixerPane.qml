@@ -19,12 +19,69 @@ PanelWindow {
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.keyboardFocus: visible ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
 
+    property int selectedIndex: 0
+    property bool dragged: false
+    property bool dragActive: false
+    property real cardX: 0
+    property real cardY: 76
+    property real dragGrabX: 0
+    property real dragGrabY: 0
+
+    readonly property int micRowIndex: sys.micReady ? 1 : -1
+    readonly property int outputStartIndex: sys.micReady ? 2 : 1
+    readonly property int totalRows: outputStartIndex + sys.audioOutputs.length
+
+    Region { id: cardMask; item: mixerCard }
+    Region { id: fullMask; item: mixerWin.contentItem }
+    mask: Region { regions: !mixerWin.visible ? [] : (mixerWin.dragged && !mixerWin.dragActive) ? [cardMask] : [fullMask] }
+
     onVisibleChanged: {
-        if (visible) keyScope.forceActiveFocus();
+        if (visible) {
+            selectedIndex = 0;
+            dragged = false;
+            dragActive = false;
+            keyScope.forceActiveFocus();
+        }
+    }
+
+    onTotalRowsChanged: {
+        if (selectedIndex >= totalRows) selectedIndex = Math.max(0, totalRows - 1);
+    }
+
+    function nudgeCard(dx, dy) {
+        if (!dragged) { cardX = mixerCard.x; cardY = mixerCard.y; }
+        dragged = true;
+        cardX = Math.max(12, Math.min(mixerWin.width - mixerCard.width - 12, cardX + dx));
+        cardY = Math.max(12, Math.min(mixerWin.height - mixerCard.height - 12, cardY + dy));
+    }
+
+    function stepRow(delta) {
+        if (totalRows <= 0) return;
+        selectedIndex = (selectedIndex + delta + totalRows) % totalRows;
+    }
+
+    function adjustSlider(delta) {
+        if (selectedIndex === 0) {
+            sys.adjustAudioVolume(delta);
+        } else if (selectedIndex === micRowIndex) {
+            sys.setMicVolume(Math.max(0, Math.min(1, sys.micVolume + delta)));
+        }
+    }
+
+    function activateRow() {
+        if (selectedIndex === 0) {
+            sys.toggleAudioMute();
+        } else if (selectedIndex === micRowIndex) {
+            sys.toggleMicMute();
+        } else {
+            const dev = sys.audioOutputs[selectedIndex - outputStartIndex];
+            if (dev) sys.selectAudioOutput(dev);
+        }
     }
 
     Rectangle {
         anchors.fill: parent
+        visible: !mixerWin.dragged
         color: mixerWin.theme.backdrop
         MouseArea {
             anchors.fill: parent
@@ -37,18 +94,62 @@ PanelWindow {
         anchors.fill: parent
         focus: true
         Keys.onEscapePressed: mixerWin.shell.closeOverlays()
+        Keys.onReturnPressed: mixerWin.activateRow()
+        Keys.onEnterPressed: mixerWin.activateRow()
+        Keys.onPressed: event => {
+            const alt = !!(event.modifiers & Qt.AltModifier);
+            const shift = !!(event.modifiers & Qt.ShiftModifier);
+            if (alt) {
+                const moveStep = shift ? 16 : 48;
+                if (event.key === Qt.Key_Left || event.key === Qt.Key_H) { mixerWin.nudgeCard(-moveStep, 0); event.accepted = true; return; }
+                if (event.key === Qt.Key_Right || event.key === Qt.Key_L) { mixerWin.nudgeCard(moveStep, 0); event.accepted = true; return; }
+                if (event.key === Qt.Key_Up || event.key === Qt.Key_K) { mixerWin.nudgeCard(0, -moveStep); event.accepted = true; return; }
+                if (event.key === Qt.Key_Down || event.key === Qt.Key_J) { mixerWin.nudgeCard(0, moveStep); event.accepted = true; return; }
+                if (event.key === Qt.Key_0) { mixerWin.dragged = false; mixerWin.dragActive = false; event.accepted = true; return; }
+            }
+            const volStep = shift ? 0.02 : 0.05;
+            if (event.key === Qt.Key_Down || event.key === Qt.Key_J || event.key === Qt.Key_Tab) { mixerWin.stepRow(1); event.accepted = true; }
+            else if (event.key === Qt.Key_Up || event.key === Qt.Key_K || event.key === Qt.Key_Backtab) { mixerWin.stepRow(-1); event.accepted = true; }
+            else if (event.key === Qt.Key_Left || event.key === Qt.Key_H || event.key === Qt.Key_Minus) { mixerWin.adjustSlider(-volStep); event.accepted = true; }
+            else if (event.key === Qt.Key_Right || event.key === Qt.Key_L || event.key === Qt.Key_Plus || event.key === Qt.Key_Equal) { mixerWin.adjustSlider(volStep); event.accepted = true; }
+            else if (event.key === Qt.Key_Space) { mixerWin.activateRow(); event.accepted = true; }
+            else if (event.key === Qt.Key_M) {
+                if (mixerWin.selectedIndex === mixerWin.micRowIndex) mixerWin.sys.toggleMicMute();
+                else mixerWin.sys.toggleAudioMute();
+                event.accepted = true;
+            }
+        }
     }
 
     GlassCard {
+        id: mixerCard
         theme: mixerWin.theme
         highlighted: true
-        anchors.horizontalCenter: parent.horizontalCenter
-        anchors.top: parent.top
-        anchors.topMargin: 76
         width: 440
         height: mixerCol.implicitHeight + 36
+        x: mixerWin.dragged ? mixerWin.cardX : Math.round((parent.width - width) / 2)
+        y: mixerWin.dragged ? mixerWin.cardY : 76
 
-        MouseArea { anchors.fill: parent }
+        MouseArea {
+            anchors.fill: parent
+            cursorShape: mixerWin.dragActive ? Qt.ClosedHandCursor : Qt.ArrowCursor
+            onPressed: mouse => {
+                const pt = mapToItem(mixerWin.contentItem, mouse.x, mouse.y);
+                if (!mixerWin.dragged) { mixerWin.cardX = mixerCard.x; mixerWin.cardY = mixerCard.y; }
+                mixerWin.dragGrabX = pt.x - mixerCard.x;
+                mixerWin.dragGrabY = pt.y - mixerCard.y;
+                mixerWin.dragActive = true;
+            }
+            onPositionChanged: mouse => {
+                if (!pressed) return;
+                const pt = mapToItem(mixerWin.contentItem, mouse.x, mouse.y);
+                mixerWin.dragged = true;
+                mixerWin.cardX = Math.max(12, Math.min(mixerWin.width - mixerCard.width - 12, pt.x - mixerWin.dragGrabX));
+                mixerWin.cardY = Math.max(12, Math.min(mixerWin.height - mixerCard.height - 12, pt.y - mixerWin.dragGrabY));
+            }
+            onReleased: mixerWin.dragActive = false
+            onDoubleClicked: { mixerWin.dragged = false; mixerWin.dragActive = false; }
+        }
 
         Column {
             id: mixerCol
@@ -74,12 +175,13 @@ PanelWindow {
 
             // Output Volume Slider
             Rectangle {
+                readonly property bool focused: mixerWin.selectedIndex === 0
                 width: parent.width
                 height: 46
                 radius: mixerWin.theme.controlRadius
-                color: mixerWin.theme.controlBg
-                border.width: 1
-                border.color: mixerWin.theme.rimBorder
+                color: focused ? mixerWin.theme.selectedTop : mixerWin.theme.controlBg
+                border.width: focused ? 2 : 1
+                border.color: focused ? mixerWin.theme.accent : mixerWin.theme.rimBorder
 
                 Row {
                     anchors.fill: parent
@@ -145,13 +247,14 @@ PanelWindow {
 
             // Microphone Volume Slider
             Rectangle {
+                readonly property bool focused: mixerWin.selectedIndex === mixerWin.micRowIndex
                 visible: mixerWin.sys.micReady
                 width: parent.width
                 height: 46
                 radius: mixerWin.theme.controlRadius
-                color: mixerWin.theme.controlBg
-                border.width: 1
-                border.color: mixerWin.theme.rimBorder
+                color: focused ? mixerWin.theme.selectedTop : mixerWin.theme.controlBg
+                border.width: focused ? 2 : 1
+                border.color: focused ? mixerWin.theme.purple : mixerWin.theme.rimBorder
 
                 Row {
                     anchors.fill: parent
@@ -233,18 +336,22 @@ PanelWindow {
 
                     Rectangle {
                         required property var modelData
+                        required property int index
                         readonly property bool isCurrent: mixerWin.sys.audioSink && modelData.id === mixerWin.sys.audioSink.id
+                        readonly property bool focused: mixerWin.selectedIndex === (mixerWin.outputStartIndex + index)
 
                         width: parent.width
                         height: 38
                         radius: mixerWin.theme.itemRadius
-                        color: isCurrent
+                        color: isCurrent || focused
                             ? mixerWin.theme.selectedTop
                             : outMa.containsMouse
                                 ? mixerWin.theme.buttonHover
                                 : mixerWin.theme.controlBg
-                        border.width: 1
-                        border.color: isCurrent ? mixerWin.theme.accentBorder : mixerWin.theme.rimBorder
+                        border.width: focused ? 2 : 1
+                        border.color: focused
+                            ? mixerWin.theme.accent
+                            : isCurrent ? mixerWin.theme.accentBorder : mixerWin.theme.rimBorder
 
                         Row {
                             anchors.fill: parent
