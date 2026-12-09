@@ -1,0 +1,435 @@
+// ExposedCat-inspired warm-glass Launcher (replaces Vicinae on Linux).
+// Features: real app icons, persistent usage frequency ranking, open windows,
+// "=" calculator, and ">" quick system commands.
+import QtQuick
+import Quickshell
+import Quickshell.Io
+import Quickshell.Wayland
+
+PanelWindow {
+    id: launcher
+
+    required property var shell
+    required property var theme
+    required property var hypr
+
+    visible: shell.activeOverlay === "launcher"
+
+    anchors { top: true; bottom: true; left: true; right: true }
+
+    color: "transparent"
+    WlrLayershell.namespace: "darkrader-launcher"
+    WlrLayershell.layer: WlrLayer.Overlay
+    WlrLayershell.keyboardFocus: visible ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
+
+    property string query: ""
+    property int selectedIndex: 0
+    property var usage: ({})
+
+    // Persistent app launch frequency (same pattern as ExposedCat Applications.qml)
+    FileView {
+        id: usageFile
+        path: (Quickshell.env("XDG_STATE_HOME") || Quickshell.env("HOME") + "/.local/state") + "/quickshell/launcher-usage.json"
+        blockLoading: true
+        printErrors: false
+        atomicWrites: true
+    }
+
+    Timer {
+        id: saveUsageTimer
+        interval: 250
+        onTriggered: {
+            Quickshell.execDetached(["mkdir", "-p", (Quickshell.env("XDG_STATE_HOME") || Quickshell.env("HOME") + "/.local/state") + "/quickshell"]);
+            usageFile.setText(JSON.stringify({ version: 1, usage: launcher.usage }));
+        }
+    }
+
+    function recordUsage(id) {
+        if (!id) return;
+        const next = Object.assign({}, usage);
+        next[id] = (Number(next[id]) || 0) + 1;
+        usage = next;
+        saveUsageTimer.restart();
+    }
+
+    Component.onCompleted: {
+        try {
+            const parsed = JSON.parse(usageFile.text());
+            if (parsed && parsed.usage) usage = parsed.usage;
+        } catch (e) {}
+    }
+
+    onVisibleChanged: {
+        if (visible) {
+            query = "";
+            selectedIndex = 0;
+            hypr.refreshAll();
+            searchInput.forceActiveFocus();
+        }
+    }
+
+    function evalMath(expr) {
+        const cleaned = expr.trim();
+        if (!cleaned || !/^[0-9+\-*/().%\s]+$/.test(cleaned)) return null;
+        try {
+            const value = Function("\"use strict\"; return (" + cleaned + ");")();
+            if (typeof value === "number" && Number.isFinite(value)) {
+                return String(Math.round(value * 1e8) / 1e8);
+            }
+        } catch (e) {}
+        return null;
+    }
+
+    readonly property var quickCommands: [
+        { id: "overview",    title: "Workspace Overview",    subtitle: "View all workspaces and windows", icon: "󰕰", action: () => shell.toggleOverlay("overview") },
+        { id: "clipboard",   title: "Clipboard History",     subtitle: "Search recent clipboard entries", icon: "󰅌", action: () => shell.toggleOverlay("clipboard") },
+        { id: "notifs",      title: "Notification Center",   subtitle: "Open notification history",       icon: "󰂚", action: () => shell.toggleOverlay("notifications") },
+        { id: "screenshot",  title: "Screenshot Region",     subtitle: "Select area -> clipboard & file", icon: "󰹑", action: () => shell.screenshotRegion() },
+        { id: "color",       title: "Color Picker",          subtitle: "Pick screen pixel hex color",     icon: "󰈋", action: () => shell.pickColor() },
+        { id: "reload",      title: "Reload Hyprland",       subtitle: "Apply .config/hypr changes",      icon: "󰑓", action: () => shell.runCommand(["hyprctl", "reload"]) },
+        { id: "power",       title: "Power Menu",            subtitle: "Log out, suspend, reboot, power", icon: "⏻", action: () => shell.toggleOverlay("power") },
+    ]
+
+    readonly property var results: {
+        const raw = query.trim();
+        const q = raw.toLowerCase();
+        const items = [];
+
+        // 1. Quick commands when prefixed with ">"
+        if (q.startsWith(">")) {
+            const cq = q.slice(1).trim();
+            for (const cmd of quickCommands) {
+                if (!cq || cmd.title.toLowerCase().includes(cq) || cmd.id.includes(cq)) {
+                    items.push({
+                        kind: "cmd",
+                        title: cmd.title,
+                        subtitle: cmd.subtitle,
+                        glyph: cmd.icon,
+                        badge: "CMD",
+                        action: cmd.action,
+                    });
+                }
+            }
+            return items;
+        }
+
+        // 2. Quick calculator when prefixed with "=" (or pure math expression)
+        if (q.startsWith("=") || /^[0-9(][0-9+\-*/().%\s]+[0-9)]$/.test(raw)) {
+            const ans = evalMath(q.startsWith("=") ? raw.slice(1) : raw);
+            if (ans !== null) {
+                items.push({
+                    kind: "calc",
+                    title: ans,
+                    subtitle: "Press Enter to copy result",
+                    glyph: "󰪚",
+                    badge: "CALC",
+                    value: ans,
+                });
+            }
+        }
+
+        // 3. Open windows
+        const wins = hypr.clients.filter(c => {
+            if (!q) return true;
+            return c.title.toLowerCase().includes(q) || c.appClass.toLowerCase().includes(q);
+        });
+        const winLimit = q ? 6 : 3;
+        for (let i = 0; i < Math.min(wins.length, winLimit); i++) {
+            const w = wins[i];
+            items.push({
+                kind: "window",
+                title: w.title,
+                subtitle: (w.appClass ? w.appClass + " · " : "") + "Workspace " + w.workspaceId,
+                glyph: "󰖯",
+                badge: "WS " + w.workspaceId,
+                address: w.address,
+                workspaceId: w.workspaceId,
+            });
+        }
+
+        // 4. Installed apps ranked by usage frequency + prefix match
+        const apps = DesktopEntries.applications.values
+            .filter(entry => entry && !entry.noDisplay && entry.name)
+            .filter(entry => {
+                if (!q) return true;
+                const hay = (entry.name + " " + (entry.genericName || "") + " " + (entry.comment || "") + " " + (entry.id || "")).toLowerCase();
+                return hay.includes(q);
+            })
+            .sort((a, b) => {
+                if (q) {
+                    const aStarts = a.name.toLowerCase().startsWith(q) ? 0 : 1;
+                    const bStarts = b.name.toLowerCase().startsWith(q) ? 0 : 1;
+                    if (aStarts !== bStarts) return aStarts - bStarts;
+                }
+                const ua = Number(usage[a.id || a.name]) || 0;
+                const ub = Number(usage[b.id || b.name]) || 0;
+                if (ua !== ub) return ub - ua;
+                return a.name.localeCompare(b.name);
+            });
+
+        const appLimit = q ? 20 : 14;
+        for (let i = 0; i < Math.min(apps.length, appLimit); i++) {
+            const app = apps[i];
+            const iconPath = app.icon ? Quickshell.iconPath(app.icon, true) : "";
+            items.push({
+                kind: "app",
+                title: app.name,
+                subtitle: app.genericName || app.comment || "Application",
+                iconPath: iconPath,
+                glyph: "󰣆",
+                badge: "APP",
+                entry: app,
+            });
+        }
+
+        return items;
+    }
+
+    onResultsChanged: {
+        if (selectedIndex >= results.length) selectedIndex = Math.max(0, results.length - 1);
+    }
+
+    function activateItem(item) {
+        if (!item) return;
+        shell.closeOverlays();
+        if (item.kind === "app" && item.entry) {
+            recordUsage(item.entry.id || item.entry.name);
+            item.entry.execute();
+        } else if (item.kind === "window") {
+            hypr.focusWindow(item.address, item.workspaceId);
+        } else if (item.kind === "calc") {
+            shell.copyText(item.value);
+        } else if (item.kind === "cmd" && item.action) {
+            item.action();
+        }
+    }
+
+    // Soft dim backdrop
+    Rectangle {
+        anchors.fill: parent
+        color: "#4a120d0a"
+        MouseArea {
+            anchors.fill: parent
+            onClicked: launcher.shell.closeOverlays()
+        }
+    }
+
+    // ExposedCat warm-glass floating launcher card
+    GlassCard {
+        id: card
+        theme: launcher.theme
+        highlighted: true
+        anchors.horizontalCenter: parent.horizontalCenter
+        anchors.top: parent.top
+        anchors.topMargin: 76
+        width: Math.min(620, parent.width - 48)
+        height: Math.min(540, searchBox.height + resultsList.contentHeight + 48)
+
+        MouseArea { anchors.fill: parent }
+
+        Column {
+            anchors.fill: parent
+            anchors.margins: 18
+            spacing: 12
+
+            // Search input pill
+            Rectangle {
+                id: searchBox
+                width: parent.width
+                height: 46
+                radius: launcher.theme.controlRadius
+                color: launcher.theme.controlBg
+                border.width: 1
+                border.color: launcher.theme.rimBorder
+
+                Row {
+                    anchors.fill: parent
+                    anchors.leftMargin: 16
+                    anchors.rightMargin: 16
+                    spacing: 12
+
+                    Text {
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: "󰍉"
+                        font.family: launcher.theme.monoFamily
+                        font.pixelSize: 16
+                        color: launcher.theme.accent
+                    }
+
+                    TextInput {
+                        id: searchInput
+                        width: parent.width - 36
+                        anchors.verticalCenter: parent.verticalCenter
+                        font.family: launcher.theme.fontFamily
+                        font.pixelSize: launcher.theme.titleSize
+                        color: launcher.theme.text
+                        selectionColor: launcher.theme.accent
+                        selectedTextColor: "#1b1411"
+                        clip: true
+                        text: launcher.query
+                        onTextChanged: {
+                            launcher.query = text;
+                            launcher.selectedIndex = 0;
+                        }
+
+                        Keys.onEscapePressed: launcher.shell.closeOverlays()
+                        Keys.onDownPressed: {
+                            if (launcher.results.length > 0) {
+                                launcher.selectedIndex = (launcher.selectedIndex + 1) % launcher.results.length;
+                                resultsList.positionViewAtIndex(launcher.selectedIndex, ListView.Contain);
+                            }
+                        }
+                        Keys.onUpPressed: {
+                            if (launcher.results.length > 0) {
+                                launcher.selectedIndex = (launcher.selectedIndex - 1 + launcher.results.length) % launcher.results.length;
+                                resultsList.positionViewAtIndex(launcher.selectedIndex, ListView.Contain);
+                            }
+                        }
+                        Keys.onReturnPressed: launcher.activateItem(launcher.results[launcher.selectedIndex])
+                        Keys.onEnterPressed: launcher.activateItem(launcher.results[launcher.selectedIndex])
+                        Keys.onPressed: event => {
+                            if ((event.modifiers & Qt.ControlModifier) && event.key === Qt.Key_N) {
+                                if (launcher.results.length > 0) {
+                                    launcher.selectedIndex = (launcher.selectedIndex + 1) % launcher.results.length;
+                                    resultsList.positionViewAtIndex(launcher.selectedIndex, ListView.Contain);
+                                }
+                                event.accepted = true;
+                            } else if ((event.modifiers & Qt.ControlModifier) && event.key === Qt.Key_P) {
+                                if (launcher.results.length > 0) {
+                                    launcher.selectedIndex = (launcher.selectedIndex - 1 + launcher.results.length) % launcher.results.length;
+                                    resultsList.positionViewAtIndex(launcher.selectedIndex, ListView.Contain);
+                                }
+                                event.accepted = true;
+                            }
+                        }
+
+                        Text {
+                            anchors.fill: parent
+                            verticalAlignment: Text.AlignVCenter
+                            text: "Search apps, windows, =math, or >commands..."
+                            font: parent.font
+                            color: launcher.theme.muted
+                            visible: parent.text.length === 0
+                        }
+                    }
+                }
+            }
+
+            // Results list
+            ListView {
+                id: resultsList
+                width: parent.width
+                height: Math.max(52, parent.height - searchBox.height - 12)
+                clip: true
+                spacing: 4
+                model: launcher.results
+
+                delegate: Rectangle {
+                    required property var modelData
+                    required property int index
+                    readonly property bool selected: index === launcher.selectedIndex
+
+                    width: resultsList.width
+                    height: 50
+                    radius: launcher.theme.itemRadius
+                    color: selected
+                        ? launcher.theme.selectedTop
+                        : itemMa.containsMouse
+                            ? launcher.theme.buttonBg
+                            : "transparent"
+                    border.width: selected ? 1 : 0
+                    border.color: launcher.theme.accentBorder
+
+                    Row {
+                        anchors.fill: parent
+                        anchors.leftMargin: 12
+                        anchors.rightMargin: 14
+                        spacing: 12
+
+                        // App Icon or Glyph tile
+                        Rectangle {
+                            width: 34; height: 34; radius: 10
+                            anchors.verticalCenter: parent.verticalCenter
+                            color: selected ? "#28fff2e4" : launcher.theme.buttonBg
+
+                            Image {
+                                anchors.centerIn: parent
+                                width: 24; height: 24
+                                source: modelData.iconPath || ""
+                                smooth: true
+                                visible: status === Image.Ready && !!modelData.iconPath
+                            }
+
+                            Text {
+                                anchors.centerIn: parent
+                                text: modelData.glyph || "󰣆"
+                                font.family: launcher.theme.monoFamily
+                                font.pixelSize: 16
+                                color: modelData.kind === "calc"
+                                    ? launcher.theme.green
+                                    : modelData.kind === "window"
+                                        ? launcher.theme.blue
+                                        : launcher.theme.accent
+                                visible: !modelData.iconPath
+                            }
+                        }
+
+                        Column {
+                            width: parent.width - 110
+                            anchors.verticalCenter: parent.verticalCenter
+                            spacing: 1
+
+                            Text {
+                                width: parent.width
+                                text: modelData.title
+                                elide: Text.ElideRight
+                                font.family: launcher.theme.fontFamily
+                                font.pixelSize: launcher.theme.fontSize
+                                font.weight: selected ? Font.DemiBold : Font.Normal
+                                color: selected ? launcher.theme.accentInk : launcher.theme.text
+                            }
+
+                            Text {
+                                width: parent.width
+                                text: modelData.subtitle
+                                elide: Text.ElideRight
+                                font.family: launcher.theme.fontFamily
+                                font.pixelSize: launcher.theme.smallSize
+                                color: launcher.theme.secondary
+                            }
+                        }
+
+                        // Compact tag pill on right
+                        Rectangle {
+                            width: 48; height: 20; radius: 10
+                            anchors.verticalCenter: parent.verticalCenter
+                            color: launcher.theme.controlBg
+
+                            Text {
+                                anchors.centerIn: parent
+                                text: modelData.badge
+                                font.family: launcher.theme.monoFamily
+                                font.pixelSize: 9
+                                font.bold: true
+                                color: modelData.kind === "window"
+                                    ? launcher.theme.blue
+                                    : modelData.kind === "calc"
+                                        ? launcher.theme.green
+                                        : launcher.theme.accent
+                            }
+                        }
+                    }
+
+                    MouseArea {
+                        id: itemMa
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onEntered: launcher.selectedIndex = index
+                        onClicked: launcher.activateItem(modelData)
+                    }
+                }
+            }
+        }
+    }
+}

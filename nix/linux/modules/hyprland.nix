@@ -1,8 +1,21 @@
-{ pkgs, ... }:
+{ pkgs, homeDirectory, ... }:
 let
   wallpaper = ../../wallpapers/moonlit-azure.jpg;
+  quickshellEntry = "${homeDirectory}/.config/quickshell/shell.qml";
 in
 {
+  # Hyprland desktop shell & utility packages (declarative via Home Manager)
+  home.packages = with pkgs; [
+    quickshell
+    cliphist
+    grim
+    slurp
+    hyprpicker
+    brightnessctl
+    playerctl
+    libnotify
+  ];
+
   # Declarative Hyprland wallpaper via swaybg (pure Wayland SHM, zero OpenGL/EGL dependency).
   # Only runs inside Hyprland sessions; GNOME keeps using dconf in modules/defaults.nix.
   systemd.user.services.hyprland-wallpaper = {
@@ -15,6 +28,50 @@ in
 
     Service = {
       ExecStart = "${pkgs.swaybg}/bin/swaybg -i ${wallpaper} -m fill";
+      Restart = "on-failure";
+      RestartSec = 2;
+    };
+
+    Install = {
+      WantedBy = [ "graphical-session.target" ];
+    };
+  };
+
+  # Wayland clipboard history watcher for Quickshell ClipboardPane (Super+Shift+V)
+  systemd.user.services.cliphist = {
+    Unit = {
+      Description = "Clipboard history watcher (cliphist)";
+      PartOf = [ "graphical-session.target" ];
+      After = [ "graphical-session.target" ];
+      ConditionEnvironment = "HYPRLAND_INSTANCE_SIGNATURE";
+    };
+
+    Service = {
+      ExecStart = "${pkgs.wl-clipboard}/bin/wl-paste --type text --watch ${pkgs.cliphist}/bin/cliphist store";
+      Restart = "on-failure";
+      RestartSec = 2;
+    };
+
+    Install = {
+      WantedBy = [ "graphical-session.target" ];
+    };
+  };
+
+  # Declarative Quickshell desktop shell (warm glass top pill, control center, launcher,
+  # workspace overview, clipboard history, notification center, power menu).
+  systemd.user.services.quickshell = {
+    Unit = {
+      Description = "Quickshell desktop shell for Hyprland";
+      PartOf = [ "graphical-session.target" ];
+      After = [ "graphical-session.target" ];
+      ConditionEnvironment = "HYPRLAND_INSTANCE_SIGNATURE";
+    };
+
+    Service = {
+      Environment = [
+        "QT_QUICK_BACKEND=software"
+      ];
+      ExecStart = "${pkgs.quickshell}/bin/quickshell -p ${quickshellEntry}";
       Restart = "on-failure";
       RestartSec = 2;
     };

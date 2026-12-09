@@ -1,4 +1,12 @@
--- Application window rules.
+-- Application window and Quickshell layer rules.
+hl.layer_rule({
+    name = "quickshell-glass-blur",
+    match = { namespace = "^darkrader-(bar|launcher|overview|clipboard|power|notifications)$" },
+    blur = true,
+    ignore_alpha = 0.2,
+    no_anim = true,
+})
+
 local telegramClass = "^(org\\.telegram\\.desktop|telegram-desktop|TelegramDesktop)$"
 local telegramViewer = "^(Media viewer|Просмотр медиа)$"
 

@@ -4,10 +4,32 @@ local programs = require("modules.programs")
 local workspaces = require("modules.workspaces")
 
 local mainMod = "SUPER"
+local nixBin = (os.getenv("HOME") or "") .. "/.nix-profile/bin"
+local qs = nixBin .. "/quickshell"
+local qsConfig = (os.getenv("HOME") or "") .. "/.config/quickshell/shell.qml"
+local function qsIpc(fn)
+    return hl.dsp.exec_cmd(qs .. " ipc -p " .. qsConfig .. " call shell " .. fn)
+end
 
--- Applications
+-- Applications & Quickshell overlays
 hl.bind(mainMod .. " + Return", hl.dsp.exec_cmd(programs.terminal))
 hl.bind(mainMod .. " + E", hl.dsp.exec_cmd(programs.fileManager))
+hl.bind(mainMod .. " + space", qsIpc("toggleLauncher"))
+hl.bind(mainMod .. " + Tab", qsIpc("toggleOverview"))
+hl.bind(mainMod .. " + N", qsIpc("toggleNotifications"))
+hl.bind(mainMod .. " + SHIFT + V", qsIpc("toggleClipboard"))
+hl.bind(mainMod .. " + M", qsIpc("togglePower"))
+hl.bind(mainMod .. " + CTRL + SHIFT + F", qsIpc("toggleBar"))
+
+-- Screenshots & color picker (saves to ~/Pictures/Screenshots and copies to clipboard)
+local shotRegion = "PATH=\"" .. nixBin .. ":$PATH\" sh -c 'mkdir -p \"$HOME/Pictures/Screenshots\" && FILE=\"$HOME/Pictures/Screenshots/shot-$(date +%Y%m%d-%H%M%S).png\" && GEOM=\"$(slurp)\" && [ -n \"$GEOM\" ] && grim -g \"$GEOM\" - | tee \"$FILE\" | wl-copy && notify-send \"Screenshot saved\" \"Copied & saved to $(basename \"$FILE\")\"'"
+local shotScreen = "PATH=\"" .. nixBin .. ":$PATH\" sh -c 'mkdir -p \"$HOME/Pictures/Screenshots\" && FILE=\"$HOME/Pictures/Screenshots/shot-$(date +%Y%m%d-%H%M%S).png\" && grim - | tee \"$FILE\" | wl-copy && notify-send \"Screenshot saved\" \"Copied & saved to $(basename \"$FILE\")\"'"
+local pickColor  = "PATH=\"" .. nixBin .. ":$PATH\" sh -c 'COLOR=\"$(hyprpicker -a)\" && [ -n \"$COLOR\" ] && notify-send \"Color copied\" \"$COLOR\"'"
+
+hl.bind("Print", hl.dsp.exec_cmd(shotRegion))
+hl.bind(mainMod .. " + SHIFT + P", hl.dsp.exec_cmd(shotRegion))
+hl.bind("ALT + Print", hl.dsp.exec_cmd(shotScreen))
+hl.bind(mainMod .. " + 0", hl.dsp.exec_cmd(pickColor))
 
 -- Smart close: short press closes gracefully; long press force-kills hung windows
 local closeShortcut = mainMod .. " + Q"
@@ -129,8 +151,14 @@ bindWindowMouse("mouse:272", hl.dsp.window.drag(), true)
 bindWindowMouse("mouse:273", hl.dsp.window.resize(), false)
 hl.on("input.keyboard.key", function() grabbedWindow = nil end)
 
--- Audio controls (PipeWire / WirePlumber)
-hl.bind("XF86AudioRaiseVolume", hl.dsp.exec_cmd("wpctl set-volume -l 1 @DEFAULT_AUDIO_SINK@ 5%+"), { locked = true, repeating = true })
-hl.bind("XF86AudioLowerVolume", hl.dsp.exec_cmd("wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-"),      { locked = true, repeating = true })
-hl.bind("XF86AudioMute",        hl.dsp.exec_cmd("wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle"),     { locked = true, repeating = true })
-hl.bind("XF86AudioMicMute",     hl.dsp.exec_cmd("wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle"),   { locked = true, repeating = true })
+-- Audio, brightness, and media controls
+hl.bind("XF86AudioRaiseVolume",  hl.dsp.exec_cmd("wpctl set-volume -l 1 @DEFAULT_AUDIO_SINK@ 5%+"), { locked = true, repeating = true })
+hl.bind("XF86AudioLowerVolume",  hl.dsp.exec_cmd("wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-"),      { locked = true, repeating = true })
+hl.bind("XF86AudioMute",         hl.dsp.exec_cmd("wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle"),     { locked = true, repeating = true })
+hl.bind("XF86AudioMicMute",      hl.dsp.exec_cmd("wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle"),   { locked = true, repeating = true })
+hl.bind("XF86MonBrightnessUp",   hl.dsp.exec_cmd(nixBin .. "/brightnessctl set +5%"),               { locked = true, repeating = true })
+hl.bind("XF86MonBrightnessDown", hl.dsp.exec_cmd(nixBin .. "/brightnessctl set 5%-"),               { locked = true, repeating = true })
+hl.bind("XF86AudioPlay",         hl.dsp.exec_cmd(nixBin .. "/playerctl play-pause"),                { locked = true })
+hl.bind("XF86AudioPause",        hl.dsp.exec_cmd(nixBin .. "/playerctl play-pause"),                { locked = true })
+hl.bind("XF86AudioNext",         hl.dsp.exec_cmd(nixBin .. "/playerctl next"),                      { locked = true })
+hl.bind("XF86AudioPrev",         hl.dsp.exec_cmd(nixBin .. "/playerctl previous"),                  { locked = true })
