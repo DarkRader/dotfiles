@@ -62,3 +62,9 @@ blue = "#28e2ff"
 magenta = "#9b28ff"
 cyan = "#28e2ff"
 white = "#ffffff"
+
+[keyboard]
+bindings = [
+  { key = "C", mods = "Super", action = "Copy" },
+  { key = "V", mods = "Super", action = "Paste" },
+]

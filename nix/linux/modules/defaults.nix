@@ -27,5 +27,10 @@ in
       lock-enabled = true;
       lock-delay = lib.hm.gvariant.mkUint32 0;
     };
+
+    # Free <Super>v so Alacritty can use Super+V for Paste (keep <Super>m for notifications)
+    "org/gnome/shell/keybindings" = {
+      toggle-message-tray = [ "<Super>m" ];
+    };
   };
 }
