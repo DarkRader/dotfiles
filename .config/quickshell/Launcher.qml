@@ -94,9 +94,12 @@ PanelWindow {
     }
 
     readonly property var quickCommands: [
+        { id: "speedtest",   title: "Speedtest",             subtitle: "Measure Ping, Download & Upload", icon: "󰓅", action: () => shell.toggleOverlay("speedtest") },
         { id: "overview",    title: "Workspace Overview",    subtitle: "View all workspaces and windows", icon: "󰕰", action: () => shell.toggleOverlay("overview") },
         { id: "clipboard",   title: "Clipboard History",     subtitle: "Search recent clipboard entries", icon: "󰅌", action: () => shell.toggleOverlay("clipboard") },
         { id: "bluetooth",   title: "Bluetooth Devices",     subtitle: "Scan, pair, and connect devices", icon: "󰂯", action: () => shell.toggleOverlay("bluetooth") },
+        { id: "mixer",       title: "Sound Mixer",           subtitle: "Volume sliders & output device",  icon: "󰕾", action: () => shell.toggleOverlay("mixer") },
+        { id: "stats",       title: "System Stats",          subtitle: "CPU, RAM, battery & uptime",      icon: "󰄪", action: () => shell.toggleOverlay("stats") },
         { id: "notifs",      title: "Notification Center",   subtitle: "Open notification history",       icon: "󰂚", action: () => shell.toggleOverlay("notifications") },
         { id: "screenshot",  title: "Screenshot Region",     subtitle: "Select area -> clipboard & file", icon: "󰹑", action: () => shell.screenshotRegion() },
         { id: "color",       title: "Color Picker",          subtitle: "Pick screen pixel hex color",     icon: "󰈋", action: () => shell.pickColor() },
@@ -139,6 +142,22 @@ PanelWindow {
                     badge: "CALC",
                     value: ans,
                 });
+            }
+        }
+
+        // 2b. Direct command matching without ">" prefix (Raycast/Vicinae style, e.g. type "speed")
+        if (q.length >= 2) {
+            for (const cmd of quickCommands) {
+                if (cmd.title.toLowerCase().includes(q) || cmd.id.includes(q)) {
+                    items.push({
+                        kind: "cmd",
+                        title: cmd.title,
+                        subtitle: cmd.subtitle,
+                        glyph: cmd.icon,
+                        badge: "CMD",
+                        action: cmd.action,
+                    });
+                }
             }
         }
 

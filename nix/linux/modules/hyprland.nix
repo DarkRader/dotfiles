@@ -15,6 +15,7 @@ in
     playerctl
     libnotify
     bluez-tools
+    ookla-speedtest
   ];
 
   # Declarative Hyprland wallpaper via swaybg (pure Wayland SHM, zero OpenGL/EGL dependency).

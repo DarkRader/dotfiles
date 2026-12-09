@@ -490,7 +490,7 @@ PanelWindow {
                         columns: 3
                         spacing: 7
 
-                        // 1. Wi-Fi / Network toggle
+                        // 1. Wi-Fi / Network (left-click toggles Wi-Fi; right-click runs Speedtest)
                         Rectangle {
                             width: 54; height: 54; radius: 16
                             color: wifiTileMa.containsMouse
@@ -505,7 +505,11 @@ PanelWindow {
                             }
                             MouseArea {
                                 id: wifiTileMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
-                                onClicked: bar.sys.toggleWifi()
+                                acceptedButtons: Qt.LeftButton | Qt.RightButton
+                                onClicked: mouse => {
+                                    if (mouse.button === Qt.RightButton) bar.openOverlayFromBar("speedtest");
+                                    else bar.sys.toggleWifi();
+                                }
                             }
                         }
 

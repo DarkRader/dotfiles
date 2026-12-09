@@ -7,7 +7,7 @@ ShellRoot {
     id: root
 
     property bool barVisible: true
-    property string activeOverlay: "" // "", "launcher", "overview", "clipboard", "bluetooth", "mixer", "stats", "notifications", "power"
+    property string activeOverlay: "" // "", "launcher", "overview", "clipboard", "bluetooth", "mixer", "stats", "speedtest", "notifications", "power"
 
     readonly property alias clock: systemClock
 
@@ -63,6 +63,7 @@ ShellRoot {
         function toggleOverview() { root.toggleOverlay("overview"); }
         function toggleClipboard() { root.toggleOverlay("clipboard"); }
         function toggleBluetooth() { root.toggleOverlay("bluetooth"); }
+        function toggleSpeedtest() { root.toggleOverlay("speedtest"); }
         function toggleNotifications() { root.toggleOverlay("notifications"); }
         function togglePower() { root.toggleOverlay("power"); }
         function toggleControlCenter() { topBar.togglePinned(); }
@@ -156,6 +157,11 @@ ShellRoot {
         shell: root
         theme: theme
         sys: sys
+    }
+
+    SpeedtestPane {
+        shell: root
+        theme: theme
     }
 
     OsdPopup {
