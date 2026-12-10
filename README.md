@@ -55,11 +55,11 @@ mise dot apply
 
 #### 1. Host OS Layer (Non-Declarative `rpm-ostree`)
 
-Some OS/login/GPU-bound packages cannot be cleanly managed by Nix Home Manager
-on Fedora Silverblue (`zsh` needs `/etc/shells` for `chsh`, `alacritty` uses
-native Mesa/OpenGL, and `hyprland` + `uwsm` + `xdg-desktop-portal-hyprland`
-need `/usr/share/wayland-sessions` for GDM and native DRM/portal integration).
-Install them once on the host:
+Some OS/login/GPU/PAM-bound packages cannot be cleanly managed by Nix Home
+Manager on Fedora Silverblue (`zsh` needs `/etc/shells` for `chsh`, `alacritty`
+uses native Mesa/OpenGL, `swaylock` needs native Fedora PAM, and `hyprland` +
+`uwsm` + `xdg-desktop-portal-hyprland` need `/usr/share/wayland-sessions`,
+native DRM, and portal integration). Install them once on the host:
 
 ```bash
 # Add Fedora 45 Hyprland COPR (active successor to solopasha/hyprland) and Helium COPR
@@ -71,7 +71,7 @@ sudo curl -fsSL \
   -o /etc/yum.repos.d/imput-helium.repo
 
 # Layer minimal host packages (keeps GNOME intact in GDM as a fallback)
-rpm-ostree install zsh alacritty helium-bin hyprland uwsm xdg-desktop-portal-hyprland
+rpm-ostree install zsh alacritty helium-bin hyprland swaylock uwsm xdg-desktop-portal-hyprland
 
 # Reboot into the new deployment, then set Zsh as login shell
 systemctl reboot
@@ -94,6 +94,11 @@ nix run home-manager/master -- switch --flake ~/dotfiles/nix#linux
 # 4. Start a new shell (or source ~/.nix-profile/etc/profile.d/hm-session-vars.sh)
 #    so mise is in PATH, then link dotfiles
 mise dot apply
+
+# 5. Optional host polish: enable macOS-style clamshell wake/lid rules (/etc/)
+#    and Fedora's oo7 secret service (required by GNOME Online Accounts / Brevlada)
+mise linux:clamshell
+systemctl --user enable --now oo7-daemon.service
 ```
 
 Before logging into Hyprland for the first time, optionally verify the Lua
@@ -221,6 +226,7 @@ Tasks are configured in `mise.toml` (shared), `mise.macos.toml` (macOS), and
 | `mise nix:check` | Verify flake evaluation without activating changes |
 | `mise nix:update` | Update `flake.lock` dependencies |
 | `mise nix:gc` | Clean up old generations and garbage collect Nix store |
+| `mise linux:clamshell` | Install repo-tracked clamshell `logind` and USB-wakeup `udev` rules into `/etc` |
 
 ## Packages And Layout
 

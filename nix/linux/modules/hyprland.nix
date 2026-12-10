@@ -7,6 +7,7 @@ in
   # Hyprland desktop shell & utility packages (declarative via Home Manager)
   home.packages = with pkgs; [
     quickshell
+    hypridle
     cliphist
     grim
     slurp
@@ -98,6 +99,29 @@ in
       ExecStart = "${pkgs.quickshell}/bin/quickshell -p ${quickshellEntry}";
       # Only stop quickshell itself on restart — never kill apps launched from Launcher
       KillMode = "process";
+      Restart = "on-failure";
+      RestartSec = 2;
+    };
+
+    Install = {
+      WantedBy = [ "graphical-session.target" ];
+    };
+  };
+
+  # Idle & sleep lock daemon (locks before suspend and restores DPMS on resume)
+  systemd.user.services.hypridle = {
+    Unit = {
+      Description = "Hyprland idle and sleep-lock daemon (hypridle)";
+      PartOf = [ "graphical-session.target" ];
+      After = [ "graphical-session.target" ];
+      ConditionEnvironment = "HYPRLAND_INSTANCE_SIGNATURE";
+    };
+
+    Service = {
+      Environment = [
+        "PATH=${homeDirectory}/.nix-profile/bin:/usr/local/bin:/usr/bin:/bin"
+      ];
+      ExecStart = "${pkgs.hypridle}/bin/hypridle";
       Restart = "on-failure";
       RestartSec = 2;
     };

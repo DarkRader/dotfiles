@@ -25,6 +25,7 @@ hl.bind(mainMod .. " + A",                qsIpc("toggleMixer"),         { descri
 hl.bind(mainMod .. " + N",                qsIpc("toggleNotifications"), { description = "Shell: Notification Center" })
 hl.bind(mainMod .. " + SHIFT + V",        qsIpc("toggleClipboard"),     { description = "Shell: Clipboard History" })
 hl.bind(mainMod .. " + M",                qsIpc("togglePower"),         { description = "Shell: Power & Session Menu" })
+hl.bind(mainMod .. " + CTRL + L",         hl.dsp.exec_cmd("loginctl lock-session"), { description = "Shell: Lock screen" })
 hl.bind(mainMod .. " + CTRL + SHIFT + F", qsIpc("toggleBar"),           { description = "Shell: Show / hide Top Pill" })
 hl.bind(mainMod .. " + SHIFT + slash",    qsIpc("toggleShortcuts"),     { description = "Shell: Show Shortcuts Sheet" })
 

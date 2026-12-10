@@ -8,7 +8,8 @@ hl.config({
 
     input = {
         kb_layout = "us,ru",
-        kb_variant = "",
+        -- Use standard US layout and macOS Russian layout (`Russian (Macintosh)`)
+        kb_variant = ",mac",
         kb_model = "",
         -- Caps Lock switches layout; Shift+Caps Lock toggles Caps Lock
         kb_options = "grp:caps_toggle",

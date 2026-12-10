@@ -1,0 +1,46 @@
+# Cyan & Obsidian theme for swaylock (matches Quickshell & Hyprland palette).
+# Installed from official Fedora repos: `rpm-ostree install swaylock`
+
+daemonize
+ignore-empty-password
+show-failed-attempts
+show-keyboard-layout
+
+# Background wallpaper (fallback obsidian color if missing)
+color=0b0f17
+image=/var/home/darkrader/dotfiles/nix/wallpapers/moonlit-azure.jpg
+scaling=fill
+
+# Frosted obsidian-cyan indicator ring
+indicator-radius=96
+indicator-thickness=8
+font=JetBrainsMono Nerd Font
+font-size=18
+
+inside-color=101824cc
+inside-clear-color=101824cc
+inside-ver-color=101824cc
+inside-wrong-color=26121acc
+
+ring-color=28eaff99
+ring-clear-color=b784ffcc
+ring-ver-color=b784ffff
+ring-wrong-color=ff6b81ff
+
+key-hl-color=28eaffff
+bs-hl-color=ff6b81ff
+
+line-color=00000000
+line-clear-color=00000000
+line-ver-color=00000000
+line-wrong-color=00000000
+separator-color=00000000
+
+text-color=eef7ffff
+text-clear-color=b784ffff
+text-ver-color=28eaffff
+text-wrong-color=ff6b81ff
+
+layout-bg-color=101824cc
+layout-border-color=28eaff66
+layout-text-color=28eaffff

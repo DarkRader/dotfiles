@@ -2,9 +2,10 @@
 # Add Linux-only tools, dotfiles (e.g. Hyprland, Waybar, Vicinae overrides), and tasks here.
 
 [dotfiles]
-# Hyprland 0.57+ modular Lua configuration and Quickshell desktop shell (Linux-only)
+# Hyprland 0.57+ modular Lua configuration, Quickshell desktop shell, and swaylock (Linux-only)
 "~/.config/hypr" = {}
 "~/.config/quickshell" = {}
+"~/.config/swaylock" = {}
 # Use shared Vicinae config directly until a separate settings.linux.json is added
 "~/.config/vicinae/settings.json" = { source = ".config/vicinae/shared.json" }
 # Flatpak Zed resets XDG_CONFIG_HOME to ~/.var/app/dev.zed.Zed/config
@@ -31,3 +32,13 @@ run = "nix flake update --flake ./nix"
 [tasks."nix:gc"]
 description = "Clean up old generations and garbage collect nix store"
 run = "nix-collect-garbage -d"
+
+[tasks."linux:clamshell"]
+description = "Install macOS-style clamshell logind and USB-wakeup udev rules into /etc (requires sudo)"
+run = """
+sudo install -Dm644 nix/linux/host/clamshell.conf /etc/systemd/logind.conf.d/clamshell.conf
+sudo install -Dm644 nix/linux/host/90-usb-wakeup.rules /etc/udev/rules.d/90-usb-wakeup.rules
+sudo udevadm control --reload-rules
+sudo udevadm trigger --subsystem-match=usb
+sudo systemctl reload systemd-logind || true
+"""

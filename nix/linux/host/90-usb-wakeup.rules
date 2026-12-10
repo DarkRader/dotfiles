@@ -1,0 +1,5 @@
+# Allow external USB hubs, keyboards, mice, and wireless receivers to wake
+# the laptop from sleep while the lid stays closed (macOS clamshell style).
+# Installed to /etc/udev/rules.d/90-usb-wakeup.rules via `mise linux:clamshell`.
+ACTION=="add|change", SUBSYSTEM=="usb", ATTR{bDeviceClass}=="09", TEST=="power/wakeup", ATTR{power/wakeup}="enabled"
+ACTION=="add|change", SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_interface", ATTR{bInterfaceClass}=="03", TEST=="../power/wakeup", ATTR{../power/wakeup}="enabled"

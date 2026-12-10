@@ -28,6 +28,7 @@ PanelWindow {
     }
 
     readonly property var actions: [
+        { label: "Lock",     icon: "󰌾", accent: theme.accent, cmd: ["loginctl", "lock-session"] },
         { label: "Log Out",  icon: "󰍃", accent: theme.accent, cmd: ["sh", "-c", "uwsm stop || hyprctl dispatch exit"] },
         { label: "Suspend",  icon: "󰤄", accent: theme.purple, cmd: ["systemctl", "suspend"] },
         { label: "Reboot",   icon: "󰜉", accent: theme.amber,  cmd: ["systemctl", "reboot"] },
