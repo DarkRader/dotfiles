@@ -13,6 +13,8 @@
       "md.obsidian.Obsidian"
       "com.ticktick.TickTick"
       "dev.zed.Zed"
+      "org.videolan.VLC"
+      "com.stremio.Stremio"
     ];
   };
 }

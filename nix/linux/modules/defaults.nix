@@ -33,4 +33,24 @@ in
       toggle-message-tray = [ "<Super>m" ];
     };
   };
+
+  # Declarative default applications (preserves Helium as browser, sets Flathub VLC for video)
+  xdg.mimeApps = {
+    enable = true;
+    defaultApplications = {
+      "text/html" = "helium.desktop";
+      "x-scheme-handler/http" = "helium.desktop";
+      "x-scheme-handler/https" = "helium.desktop";
+      "x-scheme-handler/about" = "helium.desktop";
+      "x-scheme-handler/unknown" = "helium.desktop";
+      "video/mp4" = "org.videolan.VLC.desktop";
+      "video/x-matroska" = "org.videolan.VLC.desktop";
+      "video/webm" = "org.videolan.VLC.desktop";
+      "video/quicktime" = "org.videolan.VLC.desktop";
+      "video/x-msvideo" = "org.videolan.VLC.desktop";
+      "video/mpeg" = "org.videolan.VLC.desktop";
+      "video/ogg" = "org.videolan.VLC.desktop";
+    };
+  };
+  xdg.configFile."mimeapps.list".force = true;
 }
