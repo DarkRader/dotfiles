@@ -35,7 +35,10 @@ keymap:
       Super-Shift-f: C-Shift-f
       Super-g: C-g
       Super-Shift-g: C-Shift-g
+      Super-h: C-h
+      Super-j: C-j
       Super-l: C-l
+      Super-m: C-m
       Super-n: C-n
       Super-o: C-o
       Super-p: C-p
@@ -45,6 +48,7 @@ keymap:
       Super-b: C-b
       Super-i: C-i
       Super-u: C-u
+      Super-y: C-y
       Super-d: C-d
       Super-e: C-e
       Super-q: C-q
