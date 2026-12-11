@@ -47,8 +47,8 @@ hl.bind("ALT + Print",                       hl.dsp.exec_cmd(shotScreen), { desc
 hl.bind(wmMod .. " + SHIFT + bracketright",  hl.dsp.exec_cmd(shotScreen), { description = "Capture: Fullscreen screenshot (clipboard & file)" })
 hl.bind(shellMod .. " + 0",                  hl.dsp.exec_cmd(pickColor),  { description = "Capture: Pick screen hex color" })
 
--- Smart close: short press closes gracefully; long press force-kills hung windows (matches .aerospace.toml Alt+C)
-local closeShortcut = wmMod .. " + C"
+-- Smart close: short press closes gracefully; long press force-kills hung windows
+local closeShortcut = wmMod .. " + Q"
 local closeTarget
 hl.bind(closeShortcut, function()
     closeTarget = hl.get_active_window()
