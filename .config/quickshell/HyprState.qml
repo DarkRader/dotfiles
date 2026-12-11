@@ -48,6 +48,12 @@ Scope {
         }
     }
 
+    function moveWindowToWorkspace(address, wsId) {
+        if (!address || wsId === undefined || wsId <= 0) return;
+        Hyprland.dispatch("hl.dsp.window.move({ window = \"address:" + address + "\", workspace = " + wsId + ", follow = false })");
+        scheduleRefresh();
+    }
+
     function layoutCode(name) {
         const lower = (name || "").toLowerCase();
         if (lower.includes("russian") || lower.startsWith("ru")) return "RU";

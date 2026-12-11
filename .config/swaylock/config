@@ -1,7 +1,6 @@
 # Cyan & Obsidian theme for swaylock (matches Quickshell & Hyprland palette).
 # Installed from official Fedora repos: `rpm-ostree install swaylock`
 
-daemonize
 ignore-empty-password
 show-failed-attempts
 show-keyboard-layout

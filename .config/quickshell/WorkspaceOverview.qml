@@ -1,4 +1,7 @@
 // Frosted-glass Workspace & Window Overview (Super+Tab).
+// Supports jumping to workspaces/windows AND moving windows across workspaces
+// via keyboard (Shift+Arrows/H-L, or `m` pick-and-drop mode + 1-9/Arrows + Enter)
+// or mouse (`‹` / `›` buttons on each window tile).
 import QtQuick
 import Quickshell
 import Quickshell.Wayland
@@ -21,6 +24,9 @@ PanelWindow {
 
     property int selectedIndex: 0
     property int selectedWinIndex: -1
+    // Pick-and-drop move state: holds the window address being carried to another workspace
+    property string movingAddress: ""
+    property string movingLabel: ""
 
     onVisibleChanged: {
         if (visible) {
@@ -29,6 +35,8 @@ PanelWindow {
             const idx = list.findIndex(w => w.id === hypr.activeWorkspaceId);
             selectedIndex = idx >= 0 ? idx : 0;
             selectedWinIndex = -1;
+            movingAddress = "";
+            movingLabel = "";
             keyScope.forceActiveFocus();
             ensureCardVisible();
         }
@@ -48,15 +56,23 @@ PanelWindow {
         return ws ? hypr.clientsForWorkspace(ws.id) : [];
     }
 
+    function selectedOrFirstWindow() {
+        const clients = currentWsClients();
+        if (clients.length <= 0) return null;
+        if (selectedWinIndex >= 0 && selectedWinIndex < clients.length) return clients[selectedWinIndex];
+        return clients.find(c => c.focused) || clients[0];
+    }
+
     function stepWorkspace(delta) {
         const n = hypr.currentMonitorWorkspaces.length;
         if (n <= 0) return;
         selectedIndex = (selectedIndex + delta + n) % n;
-        selectedWinIndex = -1;
+        if (!movingAddress) selectedWinIndex = -1;
         ensureCardVisible();
     }
 
     function stepWindow(delta) {
+        if (movingAddress) return;
         const clients = currentWsClients();
         if (clients.length <= 0) {
             selectedWinIndex = -1;
@@ -69,7 +85,55 @@ PanelWindow {
         }
     }
 
+    function moveWindowByDelta(win, fromWsIndex, delta) {
+        const list = hypr.currentMonitorWorkspaces;
+        if (!win || list.length <= 1) return;
+        const nextIdx = fromWsIndex + delta;
+        if (nextIdx < 0 || nextIdx >= list.length) return;
+        const dest = list[nextIdx];
+        if (!dest) return;
+        hypr.moveWindowToWorkspace(win.address, dest.id);
+        selectedIndex = nextIdx;
+        selectedWinIndex = 0;
+        ensureCardVisible();
+    }
+
+    function toggleMoveMode() {
+        if (movingAddress) {
+            dropMovingWindow(selectedIndex);
+            return;
+        }
+        const win = selectedOrFirstWindow();
+        if (!win) return;
+        movingAddress = win.address;
+        movingLabel = win.appClass || win.title || "Window";
+    }
+
+    function dropMovingWindow(destIndex) {
+        const list = hypr.currentMonitorWorkspaces;
+        if (!movingAddress || list.length <= 0) {
+            movingAddress = "";
+            movingLabel = "";
+            return;
+        }
+        const clamped = Math.max(0, Math.min(list.length - 1, destIndex));
+        const dest = list[clamped];
+        const addr = movingAddress;
+        movingAddress = "";
+        movingLabel = "";
+        if (dest) {
+            hypr.moveWindowToWorkspace(addr, dest.id);
+            selectedIndex = clamped;
+            selectedWinIndex = 0;
+            ensureCardVisible();
+        }
+    }
+
     function jumpToSelected() {
+        if (movingAddress) {
+            dropMovingWindow(selectedIndex);
+            return;
+        }
         const list = hypr.currentMonitorWorkspaces;
         const ws = list[selectedIndex];
         const clients = ws ? hypr.clientsForWorkspace(ws.id) : [];
@@ -93,33 +157,57 @@ PanelWindow {
         anchors.fill: parent
         focus: true
 
-        Keys.onEscapePressed: overview.shell.closeOverlays()
+        Keys.onEscapePressed: {
+            if (overview.movingAddress) {
+                overview.movingAddress = "";
+                overview.movingLabel = "";
+            } else {
+                overview.shell.closeOverlays();
+            }
+        }
         Keys.onReturnPressed: overview.jumpToSelected()
         Keys.onEnterPressed: overview.jumpToSelected()
-        Keys.onLeftPressed: overview.stepWorkspace(-1)
-        Keys.onRightPressed: overview.stepWorkspace(1)
-        Keys.onDownPressed: overview.stepWindow(1)
-        Keys.onUpPressed: overview.stepWindow(-1)
         Keys.onPressed: event => {
             const n = overview.hypr.currentMonitorWorkspaces.length;
-            if (event.key === Qt.Key_H || event.key === Qt.Key_Backtab) {
+            const shift = !!(event.modifiers & Qt.ShiftModifier);
+
+            // Shift + Arrows / H-L: immediately slide selected window to left/right workspace
+            if (shift && (event.key === Qt.Key_Left || event.key === Qt.Key_H)) {
+                const win = overview.selectedOrFirstWindow();
+                if (win) overview.moveWindowByDelta(win, overview.selectedIndex, -1);
+                event.accepted = true;
+                return;
+            }
+            if (shift && (event.key === Qt.Key_Right || event.key === Qt.Key_L)) {
+                const win = overview.selectedOrFirstWindow();
+                if (win) overview.moveWindowByDelta(win, overview.selectedIndex, 1);
+                event.accepted = true;
+                return;
+            }
+
+            if (event.key === Qt.Key_Left || event.key === Qt.Key_H || event.key === Qt.Key_Backtab) {
                 overview.stepWorkspace(-1);
                 event.accepted = true;
-            } else if (event.key === Qt.Key_L || event.key === Qt.Key_Tab) {
+            } else if (event.key === Qt.Key_Right || event.key === Qt.Key_L || event.key === Qt.Key_Tab) {
                 overview.stepWorkspace(1);
                 event.accepted = true;
-            } else if (event.key === Qt.Key_J) {
+            } else if (event.key === Qt.Key_Down || event.key === Qt.Key_J) {
                 overview.stepWindow(1);
                 event.accepted = true;
-            } else if (event.key === Qt.Key_K) {
+            } else if (event.key === Qt.Key_Up || event.key === Qt.Key_K) {
                 overview.stepWindow(-1);
+                event.accepted = true;
+            } else if (event.key === Qt.Key_M) {
+                overview.toggleMoveMode();
                 event.accepted = true;
             } else if (event.key === Qt.Key_Space) {
                 overview.jumpToSelected();
                 event.accepted = true;
             } else if (event.key >= Qt.Key_1 && event.key <= Qt.Key_9) {
                 const idx = event.key - Qt.Key_1;
-                if (idx < n) {
+                if (overview.movingAddress) {
+                    overview.dropMovingWindow(idx);
+                } else if (idx < n) {
                     overview.selectedIndex = idx;
                     overview.selectedWinIndex = -1;
                     overview.jumpToSelected();
@@ -133,8 +221,8 @@ PanelWindow {
         theme: overview.theme
         highlighted: true
         anchors.centerIn: parent
-        width: Math.min(parent.width - 80, Math.max(460, cardsRow.implicitWidth + 48))
-        height: 332
+        width: Math.min(parent.width - 80, Math.max(540, cardsRow.implicitWidth + 48))
+        height: 336
 
         MouseArea { anchors.fill: parent }
 
@@ -148,19 +236,23 @@ PanelWindow {
                 spacing: 12
 
                 Text {
-                    text: "Workspaces · " + (overview.hypr.focusedMonitor || "Display")
+                    text: overview.movingAddress
+                        ? ("Moving: " + overview.movingLabel)
+                        : ("Workspaces · " + (overview.hypr.focusedMonitor || "Display"))
                     font.family: overview.theme.fontFamily
                     font.pixelSize: overview.theme.titleSize
                     font.weight: Font.DemiBold
-                    color: overview.theme.text
+                    color: overview.movingAddress ? overview.theme.purple : overview.theme.text
                 }
 
                 Text {
                     anchors.verticalCenter: parent.verticalCenter
-                    text: "←/→ or h/l workspace · ↑/↓ or j/k window · 1-9 · Enter jump"
+                    text: overview.movingAddress
+                        ? "Pick workspace (←/→, h/l, 1-9) · Enter drop · Esc cancel"
+                        : "←/→ ws · ↑/↓ win · Shift+←/→ or m move · Enter jump"
                     font.family: overview.theme.fontFamily
                     font.pixelSize: overview.theme.smallSize
-                    color: overview.theme.secondary
+                    color: overview.movingAddress ? overview.theme.accentInk : overview.theme.secondary
                 }
             }
 
@@ -192,13 +284,17 @@ PanelWindow {
                             width: 244
                             height: cardsRow.height
                             radius: overview.theme.tileRadius
-                            color: isSelected ? overview.theme.selectedTop : overview.theme.controlBg
+                            color: isSelected
+                                ? (overview.movingAddress ? overview.theme.purpleFill : overview.theme.selectedTop)
+                                : overview.theme.controlBg
                             border.width: isActive || isSelected ? 2 : 1
-                            border.color: isActive
-                                ? overview.theme.accent
-                                : isSelected
-                                    ? overview.theme.accentBorder
-                                    : overview.theme.rimBorder
+                            border.color: (overview.movingAddress && isSelected)
+                                ? overview.theme.purple
+                                : isActive
+                                    ? overview.theme.accent
+                                    : isSelected
+                                        ? overview.theme.accentBorder
+                                        : overview.theme.rimBorder
 
                             MouseArea {
                                 anchors.fill: parent
@@ -206,8 +302,12 @@ PanelWindow {
                                 cursorShape: Qt.PointingHandCursor
                                 onEntered: overview.selectedIndex = index
                                 onClicked: {
-                                    overview.shell.closeOverlays();
-                                    overview.hypr.focusWorkspace(modelData.id);
+                                    if (overview.movingAddress) {
+                                        overview.dropMovingWindow(index);
+                                    } else {
+                                        overview.shell.closeOverlays();
+                                        overview.hypr.focusWorkspace(modelData.id);
+                                    }
                                 }
                             }
 
@@ -253,22 +353,50 @@ PanelWindow {
                                         model: wsCard.wsClients
 
                                         Rectangle {
+                                            id: winTile
                                             required property var modelData
                                             required property int index
+                                            readonly property bool isMoving: overview.movingAddress === modelData.address
                                             readonly property bool winFocused: wsCard.isSelected && index === overview.selectedWinIndex
+                                            readonly property bool showArrows: winMa.containsMouse || leftBtnMa.containsMouse || rightBtnMa.containsMouse || winFocused
                                             width: parent.width
                                             height: 40
                                             radius: 11
-                                            color: winFocused
-                                                ? overview.theme.accentFill
-                                                : winMa.containsMouse ? overview.theme.buttonHover : overview.theme.buttonBg
-                                            border.width: winFocused ? 2 : 1
-                                            border.color: winFocused ? overview.theme.accent : overview.theme.rimBorder
+                                            color: isMoving
+                                                ? overview.theme.purpleFill
+                                                : winFocused
+                                                    ? overview.theme.accentFill
+                                                    : winMa.containsMouse ? overview.theme.buttonHover : overview.theme.buttonBg
+                                            border.width: isMoving || winFocused ? 2 : 1
+                                            border.color: isMoving
+                                                ? overview.theme.purple
+                                                : winFocused ? overview.theme.accent : overview.theme.rimBorder
+
+                                            MouseArea {
+                                                id: winMa
+                                                anchors.fill: parent
+                                                hoverEnabled: true
+                                                cursorShape: Qt.PointingHandCursor
+                                                onEntered: {
+                                                    overview.selectedIndex = wsCard.index;
+                                                    if (!overview.movingAddress) overview.selectedWinIndex = index;
+                                                }
+                                                onClicked: {
+                                                    if (overview.movingAddress) {
+                                                        overview.dropMovingWindow(wsCard.index);
+                                                    } else {
+                                                        overview.shell.closeOverlays();
+                                                        overview.hypr.focusWindow(modelData.address, modelData.workspaceId);
+                                                    }
+                                                }
+                                            }
 
                                             Column {
-                                                anchors.fill: parent
+                                                anchors.left: parent.left
+                                                anchors.right: moveBtns.visible ? moveBtns.left : parent.right
                                                 anchors.leftMargin: 10
-                                                anchors.rightMargin: 10
+                                                anchors.rightMargin: 6
+                                                anchors.top: parent.top
                                                 anchors.topMargin: 5
                                                 spacing: 1
 
@@ -292,14 +420,53 @@ PanelWindow {
                                                 }
                                             }
 
-                                            MouseArea {
-                                                id: winMa
-                                                anchors.fill: parent
-                                                hoverEnabled: true
-                                                cursorShape: Qt.PointingHandCursor
-                                                onClicked: {
-                                                    overview.shell.closeOverlays();
-                                                    overview.hypr.focusWindow(modelData.address, modelData.workspaceId);
+                                            // Quick ‹ / › buttons to move window left/right across workspaces with mouse
+                                            Row {
+                                                id: moveBtns
+                                                visible: winTile.showArrows && !overview.movingAddress
+                                                anchors.right: parent.right
+                                                anchors.rightMargin: 6
+                                                anchors.verticalCenter: parent.verticalCenter
+                                                spacing: 3
+
+                                                Rectangle {
+                                                    visible: wsCard.index > 0
+                                                    width: 20; height: 24; radius: 6
+                                                    color: leftBtnMa.containsMouse ? overview.theme.accentFill : overview.theme.controlBg
+                                                    Text {
+                                                        anchors.centerIn: parent
+                                                        text: "‹"
+                                                        font.family: overview.theme.monoFamily
+                                                        font.pixelSize: 13
+                                                        color: overview.theme.accentInk
+                                                    }
+                                                    MouseArea {
+                                                        id: leftBtnMa
+                                                        anchors.fill: parent
+                                                        hoverEnabled: true
+                                                        cursorShape: Qt.PointingHandCursor
+                                                        onClicked: overview.moveWindowByDelta(winTile.modelData, wsCard.index, -1)
+                                                    }
+                                                }
+
+                                                Rectangle {
+                                                    visible: wsCard.index < overview.hypr.currentMonitorWorkspaces.length - 1
+                                                    width: 20; height: 24; radius: 6
+                                                    color: rightBtnMa.containsMouse ? overview.theme.accentFill : overview.theme.controlBg
+                                                    Text {
+                                                        anchors.centerIn: parent
+                                                        text: "›"
+                                                        font.family: overview.theme.monoFamily
+                                                        font.pixelSize: 13
+                                                        color: overview.theme.accentInk
+                                                    }
+                                                    MouseArea {
+                                                        id: rightBtnMa
+                                                        anchors.fill: parent
+                                                        hoverEnabled: true
+                                                        cursorShape: Qt.PointingHandCursor
+                                                        onClicked: overview.moveWindowByDelta(winTile.modelData, wsCard.index, 1)
+                                                    }
                                                 }
                                             }
                                         }

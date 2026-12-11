@@ -239,7 +239,15 @@ function M.step(direction, move, window)
 end
 
 function M.select(index, move)
-    target(M.list(hl.get_active_monitor())[index], move)
+    local list = M.list(hl.get_active_monitor())
+    if #list == 0 then return end
+    local ws = list[index]
+    -- When carrying a window to a number beyond the current dynamic strip,
+    -- drop it into the rightmost empty workspace so Alt+Shift+1..9 always works.
+    if not ws and move and index > #list then
+        ws = list[#list]
+    end
+    target(ws, move)
 end
 
 hl.on("workspace.active", function(workspace)
