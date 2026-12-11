@@ -2,10 +2,11 @@
 # Add Linux-only tools, dotfiles (e.g. Hyprland, Waybar, Vicinae overrides), and tasks here.
 
 [dotfiles]
-# Hyprland 0.57+ modular Lua configuration, Quickshell desktop shell, and swaylock (Linux-only)
+# Hyprland 0.57+ modular Lua configuration, Quickshell, swaylock, and xremap (Linux-only)
 "~/.config/hypr" = {}
 "~/.config/quickshell" = {}
 "~/.config/swaylock" = {}
+"~/.config/xremap" = {}
 # Use shared Vicinae config directly until a separate settings.linux.json is added
 "~/.config/vicinae/settings.json" = { source = ".config/vicinae/shared.json" }
 # Flatpak Zed resets XDG_CONFIG_HOME to ~/.var/app/dev.zed.Zed/config
@@ -41,4 +42,14 @@ sudo install -Dm644 nix/linux/host/90-usb-wakeup.rules /etc/udev/rules.d/90-usb-
 sudo udevadm control --reload-rules
 sudo udevadm trigger --subsystem-match=usb
 sudo systemctl reload systemd-logind || true
+"""
+
+[tasks."linux:xremap"]
+description = "Grant uinput/input access for user-level xremap service (requires sudo + re-login once)"
+run = """
+sudo install -Dm644 nix/linux/host/99-uinput.rules /etc/udev/rules.d/99-uinput.rules
+grep -q '^input:' /etc/group || grep '^input:' /usr/lib/group | sudo tee -a /etc/group >/dev/null
+sudo usermod -aG input "$USER"
+sudo udevadm control --reload-rules
+sudo udevadm trigger --name-match=uinput || true
 """

@@ -95,9 +95,10 @@ nix run home-manager/master -- switch --flake ~/dotfiles/nix#linux
 #    so mise is in PATH, then link dotfiles
 mise dot apply
 
-# 5. Optional host polish: enable macOS-style clamshell wake/lid rules (/etc/)
-#    and Fedora's oo7 secret service (required by GNOME Online Accounts / Brevlada)
+# 5. Optional host polish: enable macOS-style clamshell wake/lid rules (/etc/),
+#    xremap uinput permissions (requires one re-login), and Fedora's oo7 secret service
 mise linux:clamshell
+mise linux:xremap
 systemctl --user enable --now oo7-daemon.service
 ```
 
@@ -227,6 +228,7 @@ Tasks are configured in `mise.toml` (shared), `mise.macos.toml` (macOS), and
 | `mise nix:update` | Update `flake.lock` dependencies |
 | `mise nix:gc` | Clean up old generations and garbage collect Nix store |
 | `mise linux:clamshell` | Install repo-tracked clamshell `logind` and USB-wakeup `udev` rules into `/etc` |
+| `mise linux:xremap` | Install `uinput` udev rule and add user to `input` group for `xremap` |
 
 ## Packages And Layout
 

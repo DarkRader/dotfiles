@@ -1,10 +1,17 @@
--- Window, workspace, and Quickshell keybindings.
+-- Window, workspace, and Quickshell keybindings (aligned with macOS .aerospace.toml + Vicinae).
 -- Every `description = "Category: Label"` automatically populates the live Shortcuts Sheet (Super+?).
--- Super+C and Super+V are intentionally left unbound so Alacritty copy/paste works.
+-- Modifier layers:
+--   Super (Cmd)      : macOS-style app editing via xremap (Alacritty keeps native Ctrl + Super+C/V)
+--   Alt (Option)     : Window & workspace management + existing apps (matches .aerospace.toml)
+--   Super + Space/Tab: Launcher & Workspace Overview
+--   Super + Shift    : Quickshell overlays & shell tools
+--   Super + Ctrl     : Media controls & Lock (matches macOS Vicinae media layer)
 local programs = require("modules.programs")
 local workspaces = require("modules.workspaces")
 
-local mainMod = "SUPER"
+local wmMod = "ALT"
+local shellMod = "SUPER + SHIFT"
+local mediaMod = "SUPER + CTRL"
 local nixBin = (os.getenv("HOME") or "") .. "/.nix-profile/bin"
 local qs = nixBin .. "/quickshell"
 local qsConfig = (os.getenv("HOME") or "") .. "/.config/quickshell/shell.qml"
@@ -12,36 +19,36 @@ local function qsIpc(fn)
     return hl.dsp.exec_cmd(qs .. " ipc -p " .. qsConfig .. " call shell " .. fn)
 end
 
--- Applications
-hl.bind(mainMod .. " + Return", hl.dsp.exec_cmd(programs.terminal),    { description = "Apps: Open Alacritty terminal" })
-hl.bind(mainMod .. " + E",      hl.dsp.exec_cmd(programs.fileManager), { description = "Apps: Open Files (Nautilus)" })
+-- Existing Applications (matching .aerospace.toml)
+hl.bind(wmMod .. " + A", hl.dsp.exec_cmd(programs.terminal),    { description = "Apps: Open Alacritty terminal" })
+hl.bind(wmMod .. " + E", hl.dsp.exec_cmd(programs.fileManager), { description = "Apps: Open Files (Nautilus)" })
 
--- Quickshell overlays
-hl.bind(mainMod .. " + space",            qsIpc("toggleLauncher"),      { description = "Shell: Open Launcher (apps, windows, calc, commands)" })
-hl.bind(mainMod .. " + D",                qsIpc("toggleControlCenter"), { description = "Shell: Pin / unpin Control Center" })
-hl.bind(mainMod .. " + Tab",              qsIpc("toggleOverview"),      { description = "Shell: Workspace & Window Overview" })
-hl.bind(mainMod .. " + B",                qsIpc("toggleBluetooth"),     { description = "Shell: Bluetooth Device Manager" })
-hl.bind(mainMod .. " + A",                qsIpc("toggleMixer"),         { description = "Shell: Sound Mixer" })
-hl.bind(mainMod .. " + N",                qsIpc("toggleNotifications"), { description = "Shell: Notification Center" })
-hl.bind(mainMod .. " + SHIFT + V",        qsIpc("toggleClipboard"),     { description = "Shell: Clipboard History" })
-hl.bind(mainMod .. " + M",                qsIpc("togglePower"),         { description = "Shell: Power & Session Menu" })
-hl.bind(mainMod .. " + CTRL + L",         hl.dsp.exec_cmd("loginctl lock-session"), { description = "Shell: Lock screen" })
-hl.bind(mainMod .. " + CTRL + SHIFT + F", qsIpc("toggleBar"),           { description = "Shell: Show / hide Top Pill" })
-hl.bind(mainMod .. " + SHIFT + slash",    qsIpc("toggleShortcuts"),     { description = "Shell: Show Shortcuts Sheet" })
+-- Quickshell overlays (Launcher on Super+Space, Overview on Super+Tab, other overlays on Super+Shift)
+hl.bind("SUPER + space",              qsIpc("toggleLauncher"),      { description = "Shell: Open Launcher (apps, windows, calc, commands)" })
+hl.bind(shellMod .. " + D",           qsIpc("toggleControlCenter"), { description = "Shell: Pin / unpin Control Center" })
+hl.bind("SUPER + Tab",                qsIpc("toggleOverview"),      { description = "Shell: Workspace & Window Overview" })
+hl.bind(shellMod .. " + B",           qsIpc("toggleBluetooth"),     { description = "Shell: Bluetooth Device Manager" })
+hl.bind(shellMod .. " + A",           qsIpc("toggleMixer"),         { description = "Shell: Sound Mixer" })
+hl.bind(shellMod .. " + N",           qsIpc("toggleNotifications"), { description = "Shell: Notification Center" })
+hl.bind(shellMod .. " + V",           qsIpc("toggleClipboard"),     { description = "Shell: Clipboard History" })
+hl.bind(shellMod .. " + M",           qsIpc("togglePower"),         { description = "Shell: Power & Session Menu" })
+hl.bind(mediaMod .. " + L",           hl.dsp.exec_cmd("loginctl lock-session"), { description = "Shell: Lock screen" })
+hl.bind(mediaMod .. " + SHIFT + F",   qsIpc("toggleBar"),           { description = "Shell: Show / hide Top Pill" })
+hl.bind(shellMod .. " + slash",       qsIpc("toggleShortcuts"),     { description = "Shell: Show Shortcuts Sheet" })
 
 -- Screenshots & color picker (saves to ~/Pictures/Screenshots and copies to clipboard)
 local shotRegion = "PATH=\"" .. nixBin .. ":$PATH\" sh -c 'mkdir -p \"$HOME/Pictures/Screenshots\" && FILE=\"$HOME/Pictures/Screenshots/shot-$(date +%Y%m%d-%H%M%S).png\" && GEOM=\"$(slurp)\" && [ -n \"$GEOM\" ] && grim -g \"$GEOM\" - | tee \"$FILE\" | wl-copy && notify-send \"Screenshot saved\" \"Copied & saved to $(basename \"$FILE\")\"'"
 local shotScreen = "PATH=\"" .. nixBin .. ":$PATH\" sh -c 'mkdir -p \"$HOME/Pictures/Screenshots\" && FILE=\"$HOME/Pictures/Screenshots/shot-$(date +%Y%m%d-%H%M%S).png\" && grim - | tee \"$FILE\" | wl-copy && notify-send \"Screenshot saved\" \"Copied & saved to $(basename \"$FILE\")\"'"
 local pickColor  = "PATH=\"" .. nixBin .. ":$PATH\" sh -c 'COLOR=\"$(hyprpicker -a)\" && [ -n \"$COLOR\" ] && notify-send \"Color copied\" \"$COLOR\"'"
 
-hl.bind("Print",                    hl.dsp.exec_cmd(shotRegion), { description = "Capture: Region screenshot (clipboard & file)" })
-hl.bind(mainMod .. " + SHIFT + P",  hl.dsp.exec_cmd(shotRegion), { description = "Capture: Region screenshot (clipboard & file)" })
-hl.bind("ALT + Print",              hl.dsp.exec_cmd(shotScreen), { description = "Capture: Fullscreen screenshot (clipboard & file)" })
-hl.bind(mainMod .. " + ALT + P",    hl.dsp.exec_cmd(shotScreen), { description = "Capture: Fullscreen screenshot (clipboard & file)" })
-hl.bind(mainMod .. " + 0",          hl.dsp.exec_cmd(pickColor),  { description = "Capture: Pick screen hex color" })
+hl.bind("Print",                             hl.dsp.exec_cmd(shotRegion), { description = "Capture: Region screenshot (clipboard & file)" })
+hl.bind(wmMod .. " + bracketright",          hl.dsp.exec_cmd(shotRegion), { description = "Capture: Region screenshot (clipboard & file)" })
+hl.bind("ALT + Print",                       hl.dsp.exec_cmd(shotScreen), { description = "Capture: Fullscreen screenshot (clipboard & file)" })
+hl.bind(wmMod .. " + SHIFT + bracketright",  hl.dsp.exec_cmd(shotScreen), { description = "Capture: Fullscreen screenshot (clipboard & file)" })
+hl.bind(shellMod .. " + 0",                  hl.dsp.exec_cmd(pickColor),  { description = "Capture: Pick screen hex color" })
 
--- Smart close: short press closes gracefully; long press force-kills hung windows
-local closeShortcut = mainMod .. " + Q"
+-- Smart close: short press closes gracefully; long press force-kills hung windows (matches .aerospace.toml Alt+C)
+local closeShortcut = wmMod .. " + C"
 local closeTarget
 hl.bind(closeShortcut, function()
     closeTarget = hl.get_active_window()
@@ -61,48 +68,48 @@ hl.bind(closeShortcut, function()
     end
 end, { release = true, dont_inhibit = true })
 
--- Window state & layout
-hl.bind(mainMod .. " + F",     hl.dsp.window.fullscreen({ action = "toggle", mode = "fullscreen" }), { description = "Windows: Toggle fullscreen" })
-hl.bind(mainMod .. " + T",     hl.dsp.window.float({ action = "toggle" }),                           { description = "Windows: Toggle floating" })
-hl.bind(mainMod .. " + P",     hl.dsp.window.pseudo(),                                               { description = "Windows: Toggle pseudo-tiling" })
-hl.bind(mainMod .. " + slash", hl.dsp.layout("togglesplit"),                                         { description = "Windows: Flip split direction" })
+-- Window state & layout (matches .aerospace.toml on Alt)
+hl.bind(wmMod .. " + F",     hl.dsp.window.fullscreen({ action = "toggle", mode = "fullscreen" }), { description = "Windows: Toggle fullscreen" })
+hl.bind(wmMod .. " + T",     hl.dsp.window.float({ action = "toggle" }),                           { description = "Windows: Toggle floating" })
+hl.bind(wmMod .. " + P",     hl.dsp.window.pseudo(),                                               { description = "Windows: Toggle pseudo-tiling" })
+hl.bind(wmMod .. " + slash", hl.dsp.layout("togglesplit"),                                         { description = "Windows: Flip split direction" })
 
 -- Exit Hyprland session cleanly back to GDM
-hl.bind(mainMod .. " + SHIFT + M", hl.dsp.exec_cmd("uwsm stop || hyprctl dispatch exit"), { description = "Shell: Exit Hyprland back to login screen" })
+hl.bind(mediaMod .. " + SHIFT + M", hl.dsp.exec_cmd("uwsm stop || hyprctl dispatch exit"), { description = "Shell: Exit Hyprland back to login screen" })
 
--- Focus & move windows (arrows + Vim H/J/K/L)
+-- Focus & move windows (Vim H/J/K/L matching .aerospace.toml; leaves Alt+Left/Right free for macOS word navigation)
 for _, pair in ipairs({
-    { "left", "left" },   { "H", "left" },
-    { "right", "right" }, { "L", "right" },
-    { "up", "up" },       { "K", "up" },
-    { "down", "down" },   { "J", "down" },
+    { "H", "left" },
+    { "L", "right" },
+    { "K", "up" },
+    { "J", "down" },
 }) do
-    hl.bind(mainMod .. " + " .. pair[1],           hl.dsp.focus({ direction = pair[2] }),       { description = "Windows: Focus " .. pair[2] })
-    hl.bind(mainMod .. " + SHIFT + " .. pair[1],   hl.dsp.window.move({ direction = pair[2] }), { description = "Windows: Move window " .. pair[2] })
+    hl.bind(wmMod .. " + " .. pair[1],           hl.dsp.focus({ direction = pair[2] }),       { description = "Windows: Focus " .. pair[2] })
+    hl.bind(wmMod .. " + SHIFT + " .. pair[1],   hl.dsp.window.move({ direction = pair[2] }), { description = "Windows: Move window " .. pair[2] })
 end
 
 -- Dynamic per-monitor workspace stepping (+ Shift carries active window)
-hl.bind("SUPER + Page_Up",            function() workspaces.step(-1) end,       { description = "Workspaces: Previous workspace" })
-hl.bind("SUPER + Page_Down",          function() workspaces.step(1) end,        { description = "Workspaces: Next workspace" })
-hl.bind("CTRL + ALT + left",          function() workspaces.step(-1) end,       { description = "Workspaces: Previous workspace" })
-hl.bind("CTRL + ALT + right",         function() workspaces.step(1) end,        { description = "Workspaces: Next workspace" })
-hl.bind("SUPER + SHIFT + Page_Up",    function() workspaces.step(-1, true) end, { description = "Workspaces: Carry window to previous workspace" })
-hl.bind("SUPER + SHIFT + Page_Down",  function() workspaces.step(1, true) end,  { description = "Workspaces: Carry window to next workspace" })
-hl.bind("CTRL + ALT + SHIFT + left",  function() workspaces.step(-1, true) end, { description = "Workspaces: Carry window to previous workspace" })
-hl.bind("CTRL + ALT + SHIFT + right", function() workspaces.step(1, true) end,  { description = "Workspaces: Carry window to next workspace" })
+hl.bind(wmMod .. " + Page_Up",          function() workspaces.step(-1) end,       { description = "Workspaces: Previous workspace" })
+hl.bind(wmMod .. " + Page_Down",        function() workspaces.step(1) end,        { description = "Workspaces: Next workspace" })
+hl.bind("CTRL + ALT + left",            function() workspaces.step(-1) end,       { description = "Workspaces: Previous workspace" })
+hl.bind("CTRL + ALT + right",           function() workspaces.step(1) end,        { description = "Workspaces: Next workspace" })
+hl.bind(wmMod .. " + SHIFT + Page_Up",  function() workspaces.step(-1, true) end, { description = "Workspaces: Carry window to previous workspace" })
+hl.bind(wmMod .. " + SHIFT + Page_Down",function() workspaces.step(1, true) end,  { description = "Workspaces: Carry window to next workspace" })
+hl.bind("CTRL + ALT + SHIFT + left",    function() workspaces.step(-1, true) end, { description = "Workspaces: Carry window to previous workspace" })
+hl.bind("CTRL + ALT + SHIFT + right",   function() workspaces.step(1, true) end,  { description = "Workspaces: Carry window to next workspace" })
 
--- Select workspace 1..9 or carry active window to 1..10 (key 0 = 10th)
+-- Select workspace 1..9 or carry active window to 1..10 (key 0 = 10th; matches .aerospace.toml on Alt)
 for i = 1, 10 do
     local key = i % 10
     if key ~= 0 then
-        hl.bind(mainMod .. " + " .. key, function() workspaces.select(i) end, { description = "Workspaces: Switch to workspace " .. i })
+        hl.bind(wmMod .. " + " .. key, function() workspaces.select(i) end, { description = "Workspaces: Switch to workspace " .. i })
     end
-    hl.bind(mainMod .. " + SHIFT + " .. key, function() workspaces.select(i, true) end, { description = "Workspaces: Carry window to workspace " .. i })
+    hl.bind(wmMod .. " + SHIFT + " .. key, function() workspaces.select(i, true) end, { description = "Workspaces: Carry window to workspace " .. i })
 end
 
 -- Special scratchpad workspace
-hl.bind(mainMod .. " + S",         hl.dsp.workspace.toggle_special("magic"),         { description = "Workspaces: Toggle scratchpad overlay" })
-hl.bind(mainMod .. " + SHIFT + S", hl.dsp.window.move({ workspace = "special:magic" }), { description = "Workspaces: Send window to scratchpad" })
+hl.bind(wmMod .. " + S",         hl.dsp.workspace.toggle_special("magic"),         { description = "Workspaces: Toggle scratchpad overlay" })
+hl.bind(wmMod .. " + SHIFT + S", hl.dsp.window.move({ workspace = "special:magic" }), { description = "Workspaces: Send window to scratchpad" })
 
 -- Scroll wheel workspace switching (carries window if currently dragging)
 local wheelSwitchPending = false
@@ -116,7 +123,7 @@ end
 
 for direction, wheel in pairs({ [-1] = "mouse_up", [1] = "mouse_down" }) do
     local label = direction == -1 and "Workspaces: Previous workspace (scroll)" or "Workspaces: Next workspace (scroll)"
-    hl.bind(mainMod .. " + " .. wheel, function()
+    hl.bind(wmMod .. " + " .. wheel, function()
         if wheelSwitchPending then return end
         wheelSwitchPending = true
         hl.timer(function() wheelSwitchPending = false end, { timeout = 300, type = "oneshot" })
@@ -134,10 +141,10 @@ for direction, wheel in pairs({ [-1] = "mouse_up", [1] = "mouse_down" }) do
     end, { description = label })
 end
 
--- Move/resize windows with Super + LMB / RMB drag (replays short clicks)
+-- Move/resize windows with Alt + LMB / RMB drag (replays short clicks; leaves Super+Click free for apps)
 local function bindWindowMouse(button, action, movesWindow, desc)
     local dragging = false
-    hl.bind(mainMod .. " + " .. button, function()
+    hl.bind(wmMod .. " + " .. button, function()
         if dragging then
             dragging = false
             grabbedWindow = nil
@@ -151,7 +158,7 @@ local function bindWindowMouse(button, action, movesWindow, desc)
 
     local press = hl.dsp.send_key_state({ mods = "", key = button, state = "down" })
     local release = hl.dsp.send_key_state({ mods = "", key = button, state = "up" })
-    hl.bind(mainMod .. " + " .. button, function()
+    hl.bind(wmMod .. " + " .. button, function()
         hl.dispatch(press)
         hl.dispatch(release)
     end, { click = true, non_consuming = true })
@@ -174,9 +181,9 @@ hl.bind("XF86AudioPause",        qsIpc("mediaPlayPause"), { locked = true })
 hl.bind("XF86AudioNext",         qsIpc("mediaNext"),      { locked = true, description = "Media: Next track" })
 hl.bind("XF86AudioPrev",         qsIpc("mediaPrev"),      { locked = true, description = "Media: Previous track" })
 
-hl.bind(mainMod .. " + CTRL + N",             qsIpc("mediaNowPlaying"),   { description = "Media: Show Now Playing preview" })
-hl.bind(mainMod .. " + CTRL + Return",        qsIpc("mediaPlayPause"),    { locked = true, description = "Media: Play / Pause" })
-hl.bind(mainMod .. " + CTRL + right",         qsIpc("mediaNext"),         { locked = true, description = "Media: Next track" })
-hl.bind(mainMod .. " + CTRL + left",          qsIpc("mediaPrev"),         { locked = true, description = "Media: Previous track" })
-hl.bind(mainMod .. " + CTRL + SHIFT + right", qsIpc("mediaSeekForward"),  { repeating = true, description = "Media: Seek forward +10s" })
-hl.bind(mainMod .. " + CTRL + SHIFT + left",  qsIpc("mediaSeekBackward"), { repeating = true, description = "Media: Seek backward -10s" })
+hl.bind(mediaMod .. " + N",             qsIpc("mediaNowPlaying"),   { description = "Media: Show Now Playing preview" })
+hl.bind(mediaMod .. " + Return",        qsIpc("mediaPlayPause"),    { locked = true, description = "Media: Play / Pause" })
+hl.bind(mediaMod .. " + right",         qsIpc("mediaNext"),         { locked = true, description = "Media: Next track" })
+hl.bind(mediaMod .. " + left",          qsIpc("mediaPrev"),         { locked = true, description = "Media: Previous track" })
+hl.bind(mediaMod .. " + SHIFT + right", qsIpc("mediaSeekForward"),  { repeating = true, description = "Media: Seek forward +10s" })
+hl.bind(mediaMod .. " + SHIFT + left",  qsIpc("mediaSeekBackward"), { repeating = true, description = "Media: Seek backward -10s" })

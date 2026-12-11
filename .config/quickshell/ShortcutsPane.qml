@@ -106,6 +106,8 @@ PanelWindow {
             "Return": "Enter",
             "space": "Space",
             "slash": "/",
+            "bracketright": "]",
+            "bracketleft": "[",
             "left": "←",
             "right": "→",
             "up": "↑",
@@ -152,22 +154,24 @@ PanelWindow {
                 if (/^Workspaces: Switch to workspace \d+$/.test(fullDesc)) {
                     if (sawWsSwitch) continue;
                     sawWsSwitch = true;
+                    const wsKeys = mods.concat(["1–9"]);
                     items.push({
                         category: "Workspaces",
                         label: "Switch to workspace 1–9",
-                        keys: ["Super", "1–9"],
-                        keyText: "Super + 1–9",
+                        keys: wsKeys,
+                        keyText: wsKeys.join(" + "),
                     });
                     continue;
                 }
                 if (/^Workspaces: Carry window to workspace \d+$/.test(fullDesc)) {
                     if (sawWsCarry) continue;
                     sawWsCarry = true;
+                    const carryKeys = mods.concat(["1–0"]);
                     items.push({
                         category: "Workspaces",
                         label: "Carry window to workspace 1–10",
-                        keys: ["Super", "Shift", "1–0"],
-                        keyText: "Super + Shift + 1–0",
+                        keys: carryKeys,
+                        keyText: carryKeys.join(" + "),
                     });
                     continue;
                 }

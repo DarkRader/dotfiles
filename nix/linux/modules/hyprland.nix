@@ -8,6 +8,7 @@ in
   home.packages = with pkgs; [
     quickshell
     hypridle
+    xremap
     cliphist
     grim
     slurp
@@ -124,6 +125,27 @@ in
       ExecStart = "${pkgs.hypridle}/bin/hypridle";
       Restart = "on-failure";
       RestartSec = 2;
+    };
+
+    Install = {
+      WantedBy = [ "graphical-session.target" ];
+    };
+  };
+
+  # App-aware macOS Cmd (Super) -> Ctrl remapper for Hyprland GUI apps
+  # Requires `mise linux:xremap` once (uinput udev rule + `input` group) + re-login.
+  systemd.user.services.xremap = {
+    Unit = {
+      Description = "macOS-style key remapper for Hyprland (xremap)";
+      PartOf = [ "graphical-session.target" ];
+      After = [ "graphical-session.target" ];
+      ConditionEnvironment = "HYPRLAND_INSTANCE_SIGNATURE";
+    };
+
+    Service = {
+      ExecStart = "${pkgs.xremap}/bin/xremap --watch=device ${homeDirectory}/.config/xremap/config.yml";
+      Restart = "on-failure";
+      RestartSec = 3;
     };
 
     Install = {
