@@ -1,10 +1,29 @@
-# macOS-style Cmd (Super) editing & navigation for Hyprland via xremap.
-# Uses Hyprland IPC so terminals keep native Ctrl signals while GUI apps
-# (Helium, Zed, Obsidian, Brevlada, Telegram, Discord, TickTick, etc.)
-# respond to macOS Cmd (Super) and Option (Alt) text shortcuts.
+# macOS-style Cmd (Super) <-> Ctrl swap for Hyprland GUI apps via xremap.
+# Uses Hyprland IPC so terminals keep native Ctrl signals while ALL GUI apps
+# (Helium, Zed, Obsidian, VLC, Stremio, Brevlada, Telegram, Discord, TickTick,
+# etc.) automatically get every Cmd shortcut, Cmd+Click, and Cmd+Scroll.
+
+modmap:
+  - name: Swap Super (Cmd) and Ctrl in GUI apps
+    application:
+      not:
+        - Alacritty
+        - kitty
+        - foot
+        - org.wezfurlong.wezterm
+        - com.mitchellh.ghostty
+    remap:
+      Super_L: Ctrl_L
+      Super_R: Ctrl_R
+      Ctrl_L: Super_L
+      Ctrl_R: Super_R
 
 keymap:
-  - name: macOS Cmd & Option shortcuts in GUI apps
+  # Runs AFTER modmap in GUI apps:
+  #   - physical Super (Cmd) arrives here as `C-`
+  #   - physical Ctrl arrives here as `Super-`
+  #   - physical Super + Ctrl is symmetrical (`Super + Ctrl`) and passes straight through
+  - name: Pass through Hyprland/Quickshell globals and macOS text navigation
     exact_match: true
     application:
       not:
@@ -14,76 +33,42 @@ keymap:
         - org.wezfurlong.wezterm
         - com.mitchellh.ghostty
     remap:
-      # Clipboard & undo/redo
-      Super-c: C-c
-      Super-v: C-v
-      Super-x: C-x
-      Super-z: C-z
-      Super-Shift-z: C-Shift-z
-      Super-a: C-a
+      # Physical Super + Space / Tab -> Quickshell Launcher & Workspace Overview
+      C-Space: Super-Space
+      C-Tab: Super-Tab
 
-      # Tabs, files, search, editor & browser actions
-      Super-s: C-s
-      Super-Shift-s: C-Shift-s
-      Super-w: C-w
-      Super-Shift-w: C-Shift-w
-      Super-t: C-t
-      Super-Shift-t: C-Shift-t
-      Super-r: C-r
-      Super-Shift-r: C-Shift-r
-      Super-f: C-f
-      Super-Shift-f: C-Shift-f
-      Super-g: C-g
-      Super-Shift-g: C-Shift-g
-      Super-h: C-h
-      Super-j: C-j
-      Super-l: C-l
-      Super-m: C-m
-      Super-n: C-n
-      Super-o: C-o
-      Super-p: C-p
-      Super-Shift-p: C-Shift-p
-      Super-k: C-k
-      Super-Shift-k: C-Shift-k
-      Super-b: C-b
-      Super-i: C-i
-      Super-u: C-u
-      Super-y: C-y
-      Super-d: C-d
-      Super-e: C-e
-      Super-q: C-q
-      Super-slash: C-slash
-      Super-comma: C-comma
-      Super-Enter: C-Enter
-      Super-leftbrace: C-leftbrace
-      Super-rightbrace: C-rightbrace
+      # Physical Ctrl + Tab / Ctrl + Shift + Tab -> browser & editor tab switching
+      Super-Tab: C-Tab
+      Super-Shift-Tab: C-Shift-Tab
 
-      # Zoom & browser/editor tab numbers
-      Super-equal: C-equal
-      Super-minus: C-minus
-      Super-0: C-0
-      Super-1: C-1
-      Super-2: C-2
-      Super-3: C-3
-      Super-4: C-4
-      Super-5: C-5
-      Super-6: C-6
-      Super-7: C-7
-      Super-8: C-8
-      Super-9: C-9
+      # Physical Super + Shift + <key> -> Quickshell overlays & color picker
+      C-Shift-d: Super-Shift-d
+      C-Shift-b: Super-Shift-b
+      C-Shift-a: Super-Shift-a
+      C-Shift-n: Super-Shift-n
+      C-Shift-v: Super-Shift-v
+      C-Shift-m: Super-Shift-m
+      C-Shift-slash: Super-Shift-slash
+      C-Shift-0: Super-Shift-0
 
-      # macOS line & document cursor movement
-      Super-Left: Home
-      Super-Right: End
-      Super-Shift-Left: Shift-Home
-      Super-Shift-Right: Shift-End
-      Super-Up: C-Home
-      Super-Down: C-End
-      Super-Shift-Up: C-Shift-Home
-      Super-Shift-Down: C-Shift-End
-      Super-BackSpace: [Shift-Home, BackSpace]
+      # Physical Ctrl + Alt + Left/Right (+ Shift) -> workspace stepping
+      Super-Alt-Left: C-Alt-Left
+      Super-Alt-Right: C-Alt-Right
+      Super-Alt-Shift-Left: C-Alt-Shift-Left
+      Super-Alt-Shift-Right: C-Alt-Shift-Right
 
-      # macOS word-by-word navigation & deletion (Option/Alt + arrows/backspace)
+      # macOS line & document cursor movement (physical Super + arrows/backspace)
+      C-Left: Home
+      C-Right: End
+      C-Shift-Left: Shift-Home
+      C-Shift-Right: Shift-End
+      C-Up: C-Home
+      C-Down: C-End
+      C-Shift-Up: C-Shift-Home
+      C-Shift-Down: C-Shift-End
+      C-BackSpace: [Shift-Home, BackSpace]
+
+      # macOS word-by-word navigation & deletion (physical Option/Alt + arrows/backspace)
       Alt-Left: C-Left
       Alt-Right: C-Right
       Alt-Shift-Left: C-Shift-Left

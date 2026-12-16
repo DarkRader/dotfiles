@@ -262,7 +262,7 @@ PanelWindow {
         Keys.onEscapePressed: sheetWin.shell.closeOverlays()
         Keys.onPressed: event => {
             const alt = !!(event.modifiers & Qt.AltModifier);
-            const ctrl = !!(event.modifiers & Qt.ControlModifier);
+            const ctrl = !!(event.modifiers & (Qt.ControlModifier | Qt.MetaModifier));
             const shift = !!(event.modifiers & Qt.ShiftModifier);
             if (alt) {
                 const moveStep = shift ? 16 : 48;
@@ -428,7 +428,7 @@ PanelWindow {
                         Keys.onReturnPressed: sheetWin.exitSearchMode()
                         Keys.onEnterPressed: sheetWin.exitSearchMode()
                         Keys.onPressed: event => {
-                            const ctrl = !!(event.modifiers & Qt.ControlModifier);
+                            const ctrl = !!(event.modifiers & (Qt.ControlModifier | Qt.MetaModifier));
                             const alt = !!(event.modifiers & Qt.AltModifier);
                             const shift = !!(event.modifiers & Qt.ShiftModifier);
                             if (alt) {

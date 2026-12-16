@@ -412,7 +412,7 @@ PanelWindow {
                         Keys.onEnterPressed: launcher.activateItem(launcher.results[launcher.selectedIndex])
                         Keys.onPressed: event => {
                             const alt = !!(event.modifiers & Qt.AltModifier);
-                            const ctrl = !!(event.modifiers & Qt.ControlModifier);
+                            const ctrl = !!(event.modifiers & (Qt.ControlModifier | Qt.MetaModifier));
                             const shift = !!(event.modifiers & Qt.ShiftModifier);
                             if (alt) {
                                 const moveStep = shift ? 16 : 48;
