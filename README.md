@@ -57,9 +57,9 @@ mise dot apply
 
 Some OS/login/GPU/PAM-bound packages cannot be cleanly managed by Nix Home
 Manager on Fedora Silverblue (`zsh` needs `/etc/shells` for `chsh`, `alacritty`
-uses native Mesa/OpenGL, `swaylock` needs native Fedora PAM, and `hyprland` +
-`uwsm` + `xdg-desktop-portal-hyprland` need `/usr/share/wayland-sessions`,
-native DRM, and portal integration). Install them once on the host:
+uses native Mesa/OpenGL, and `hyprland` + `hyprlock` + `uwsm` +
+`xdg-desktop-portal-hyprland` need `/usr/share/wayland-sessions`, native
+PAM/Mesa, and portal integration). Install them once on the host:
 
 ```bash
 # Add Fedora 45 Hyprland COPR (active successor to solopasha/hyprland) and Helium COPR
@@ -71,7 +71,7 @@ sudo curl -fsSL \
   -o /etc/yum.repos.d/imput-helium.repo
 
 # Layer minimal host packages (keeps GNOME intact in GDM as a fallback)
-rpm-ostree install zsh alacritty helium-bin hyprland swaylock uwsm xdg-desktop-portal-hyprland
+rpm-ostree install zsh alacritty helium-bin hyprland hyprlock uwsm xdg-desktop-portal-hyprland
 
 # Reboot into the new deployment, then set Zsh as login shell
 systemctl reboot
@@ -228,7 +228,7 @@ Tasks are configured in `mise.toml` (shared), `mise.macos.toml` (macOS), and
 | `mise nix:update` | Update `flake.lock` dependencies |
 | `mise nix:gc` | Clean up old generations and garbage collect Nix store |
 | `mise linux:clamshell` | Install repo-tracked clamshell `logind` and USB-wakeup `udev` rules into `/etc` |
-| `mise linux:xremap` | Install `uinput` udev rule and add user to `input` group for `xremap` |
+| `mise linux:xremap` | Install `uinput` udev/module-load rules and add user to `input` group for `xremap` |
 
 ## Packages And Layout
 

@@ -45,11 +45,14 @@ sudo systemctl reload systemd-logind || true
 """
 
 [tasks."linux:xremap"]
-description = "Grant uinput/input access for user-level xremap service (requires sudo + re-login once)"
+description = "Grant uinput/input access and auto-load uinput on boot for user-level xremap (requires sudo)"
 run = """
 sudo install -Dm644 nix/linux/host/99-uinput.rules /etc/udev/rules.d/99-uinput.rules
+sudo install -Dm644 nix/linux/host/uinput.conf /etc/modules-load.d/uinput.conf
 grep -q '^input:' /etc/group || grep '^input:' /usr/lib/group | sudo tee -a /etc/group >/dev/null
 sudo usermod -aG input "$USER"
 sudo udevadm control --reload-rules
+sudo modprobe uinput
 sudo udevadm trigger --name-match=uinput || true
+systemctl --user restart xremap.service || true
 """
