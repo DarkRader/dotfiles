@@ -7,7 +7,7 @@ ShellRoot {
     id: root
 
     property bool barVisible: true
-    property string activeOverlay: "" // "", "launcher", "overview", "clipboard", "bluetooth", "mixer", "stats", "speedtest", "shortcuts", "notifications", "power"
+    property string activeOverlay: "" // "", "launcher", "overview", "clipboard", "bluetooth", "mixer", "stats", "speedtest", "calendar", "shortcuts", "notifications", "power"
 
     readonly property alias clock: systemClock
 
@@ -65,6 +65,7 @@ ShellRoot {
         function toggleBluetooth() { root.toggleOverlay("bluetooth"); }
         function toggleMixer() { root.toggleOverlay("mixer"); }
         function toggleSpeedtest() { root.toggleOverlay("speedtest"); }
+        function toggleCalendar() { root.toggleOverlay("calendar"); }
         function toggleShortcuts() { root.toggleOverlay("shortcuts"); }
         function toggleNotifications() { root.toggleOverlay("notifications"); }
         function togglePower() { root.toggleOverlay("power"); }
@@ -111,6 +112,7 @@ ShellRoot {
     SystemClock { id: systemClock; precision: SystemClock.Minutes }
     HyprState { id: hypr }
     SystemState { id: sys }
+    CalendarState { id: cal }
 
     Notifications {
         id: notifs
@@ -124,6 +126,7 @@ ShellRoot {
         theme: theme
         hypr: hypr
         sys: sys
+        cal: cal
         notifs: notifs
     }
 
@@ -164,6 +167,12 @@ ShellRoot {
     SpeedtestPane {
         shell: root
         theme: theme
+    }
+
+    CalendarPane {
+        shell: root
+        theme: theme
+        cal: cal
     }
 
     ShortcutsPane {

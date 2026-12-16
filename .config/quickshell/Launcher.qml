@@ -101,6 +101,7 @@ PanelWindow {
     }
 
     readonly property var quickCommands: [
+        { id: "calendar",    title: "Google Calendar",       subtitle: "My Schedule, join meetings & add events", icon: "󰃭", action: () => shell.toggleOverlay("calendar") },
         { id: "shortcuts",   title: "Keyboard Shortcuts",    subtitle: "Live Hyprland & Quickshell sheet", icon: "󰌌", action: () => shell.toggleOverlay("shortcuts") },
         { id: "speedtest",   title: "Speedtest",             subtitle: "Measure Ping, Download & Upload", icon: "󰓅", action: () => shell.toggleOverlay("speedtest") },
         { id: "overview",    title: "Workspace Overview",    subtitle: "View all workspaces and windows", icon: "󰕰", action: () => shell.toggleOverlay("overview") },
@@ -153,10 +154,10 @@ PanelWindow {
             }
         }
 
-        // 2b. Direct command matching without ">" prefix (Raycast/Vicinae style, e.g. type "speed")
+        // 2b. Direct command matching without ">" prefix (Raycast/Vicinae style, e.g. type "speed", "cal", "sched")
         if (q.length >= 2) {
             for (const cmd of quickCommands) {
-                if (cmd.title.toLowerCase().includes(q) || cmd.id.includes(q)) {
+                if (cmd.title.toLowerCase().includes(q) || cmd.id.includes(q) || cmd.subtitle.toLowerCase().includes(q)) {
                     items.push({
                         kind: "cmd",
                         title: cmd.title,

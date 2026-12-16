@@ -12,6 +12,7 @@ PanelWindow {
     required property var theme
     required property var hypr
     required property var sys
+    required property var cal
     required property var notifs
 
     property bool hoverExpanded: false
@@ -64,7 +65,7 @@ PanelWindow {
     }
 
     function focusNodes() {
-        const nodes = ["dnd", "bell", "weather", "wifi", "sound", "stats", "clip", "bt", "power"];
+        const nodes = ["dnd", "bell", "weather", "wifi", "sound", "stats", "clip", "bt", "power", "cal"];
         if (bar.sys.mediaPlayer) nodes.push("prev", "play", "next");
         return nodes;
     }
@@ -81,16 +82,17 @@ PanelWindow {
         const map = {
             dnd:     { right: "bell",  down: "weather" },
             bell:    { left: "dnd",    down: "stats" },
-            weather: { up: "dnd",      right: "wifi",   down: hasMedia ? "prev" : "dnd" },
+            weather: { up: "dnd",      right: "wifi",   down: "cal" },
             wifi:    { up: "dnd",      left: "weather", right: "sound", down: "clip" },
             sound:   { up: "bell",     left: "wifi",    right: "stats", down: "bt" },
             stats:   { up: "bell",     left: "sound",   down: "power" },
-            clip:    { up: "wifi",     left: "weather", right: "bt",    down: hasMedia ? "prev" : "wifi" },
-            bt:      { up: "sound",    left: "clip",    right: "power", down: hasMedia ? "play" : "sound" },
-            power:   { up: "stats",    left: "bt",      down: hasMedia ? "next" : "stats" },
-            prev:    { up: "clip",     right: "play" },
-            play:    { up: "bt",       left: "prev",    right: "next" },
-            next:    { up: "power",    left: "play" },
+            clip:    { up: "wifi",     left: "weather", right: "bt",    down: "cal" },
+            bt:      { up: "sound",    left: "clip",    right: "power", down: "cal" },
+            power:   { up: "stats",    left: "bt",      down: "cal" },
+            cal:     { up: "clip",     down: hasMedia ? "play" : "dnd" },
+            prev:    { up: "cal",      right: "play" },
+            play:    { up: "cal",      left: "prev",    right: "next" },
+            next:    { up: "cal",      left: "play" },
         };
         const cur = map[focusId];
         if (cur && cur[dir]) focusId = cur[dir];
@@ -100,6 +102,16 @@ PanelWindow {
         if (focusId === "dnd") bar.notifs.dnd = !bar.notifs.dnd;
         else if (focusId === "bell") bar.openOverlayFromBar("notifications");
         else if (focusId === "weather") bar.sys.refreshWeather();
+        else if (focusId === "cal") {
+            const ev = bar.cal.nextEvent;
+            if (secondary && ev && ev.meetUrl) {
+                bar.hoverExpanded = false;
+                bar.pinnedExpanded = false;
+                bar.shell.runCommand(["xdg-open", ev.meetUrl]);
+            } else {
+                bar.openOverlayFromBar("calendar");
+            }
+        }
         else if (focusId === "wifi") {
             if (secondary) bar.openOverlayFromBar("speedtest");
             else bar.sys.toggleWifi();
@@ -459,7 +471,15 @@ PanelWindow {
                         text: Qt.formatDateTime(bar.shell.clock.date, "dddd, MMMM d")
                         font.family: bar.theme.fontFamily
                         font.pixelSize: 14
-                        color: bar.theme.secondary
+                        color: dateLinkMa.containsMouse ? bar.theme.accent : bar.theme.secondary
+
+                        MouseArea {
+                            id: dateLinkMa
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: bar.openOverlayFromBar("calendar")
+                        }
                     }
                 }
 
@@ -770,6 +790,143 @@ PanelWindow {
                                 onClicked: bar.openOverlayFromBar("power")
                             }
                         }
+                    }
+                }
+            }
+
+            // --- Next Up / Google Calendar Strip (click to open full Calendar pane) ---
+            Rectangle {
+                id: calStrip
+                readonly property bool kbdFocused: bar.pinnedExpanded && bar.focusId === "cal"
+                readonly property var ev: bar.cal.nextEvent
+                width: parent.width
+                height: 54
+                radius: 18
+                color: calStripMa.containsMouse || kbdFocused ? bar.theme.buttonHover : bar.theme.controlBg
+                border.width: kbdFocused ? 2 : 1
+                border.color: kbdFocused
+                    ? bar.theme.accent
+                    : bar.cal.nextEventSoon ? bar.theme.accentBorder : bar.theme.rimBorder
+
+                MouseArea {
+                    id: calStripMa
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: bar.openOverlayFromBar("calendar")
+                }
+
+                // Left accent bar (calendar color or cyan)
+                Rectangle {
+                    anchors.left: parent.left
+                    anchors.leftMargin: 12
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: 3.5
+                    height: 28
+                    radius: 2
+                    color: calStrip.ev ? calStrip.ev.color : bar.theme.accent
+                }
+
+                // Event info
+                Column {
+                    anchors.left: parent.left
+                    anchors.leftMargin: 24
+                    anchors.right: calRightRow.left
+                    anchors.rightMargin: 10
+                    anchors.verticalCenter: parent.verticalCenter
+                    spacing: 2
+
+                    Text {
+                        width: parent.width
+                        elide: Text.ElideRight
+                        font.family: bar.theme.fontFamily
+                        font.pixelSize: 13
+                        font.weight: Font.Medium
+                        color: bar.theme.text
+                        text: calStrip.ev
+                            ? calStrip.ev.title
+                            : (bar.cal.loading ? "Syncing Google Calendar..." : "No upcoming events")
+                    }
+
+                    Text {
+                        width: parent.width
+                        elide: Text.ElideRight
+                        font.family: bar.theme.fontFamily
+                        font.pixelSize: 11
+                        color: bar.theme.secondary
+                        text: {
+                            const e = calStrip.ev;
+                            if (!e) return "Click to open Google Calendar";
+                            const t = e.allDay ? "All day" : (e.startTime + (e.endTime ? (" – " + e.endTime) : ""));
+                            return t + (e.calendarName ? ("  ·  " + e.calendarName) : "");
+                        }
+                    }
+                }
+
+                // Right countdown pill + quick Join button
+                Row {
+                    id: calRightRow
+                    anchors.right: parent.right
+                    anchors.rightMargin: 12
+                    anchors.verticalCenter: parent.verticalCenter
+                    spacing: 6
+
+                    Rectangle {
+                        visible: !!calStrip.ev && bar.cal.nextEventCountdown.length > 0
+                        width: calCdText.implicitWidth + 14
+                        height: 22
+                        radius: 11
+                        color: bar.cal.nextEventSoon ? bar.theme.accentFillHover : bar.theme.buttonBg
+                        Text {
+                            id: calCdText
+                            anchors.centerIn: parent
+                            text: bar.cal.nextEventCountdown
+                            font.family: bar.theme.monoFamily
+                            font.pixelSize: 10
+                            font.bold: bar.cal.nextEventSoon
+                            color: bar.cal.nextEventSoon ? bar.theme.accentInk : bar.theme.secondary
+                        }
+                    }
+
+                    Rectangle {
+                        visible: !!calStrip.ev && calStrip.ev.meetUrl.length > 0
+                        width: calJoinTxt.implicitWidth + 14
+                        height: 24
+                        radius: 12
+                        color: calJoinMa.containsMouse ? bar.theme.accentFillHover : bar.theme.accentFill
+                        border.width: 1
+                        border.color: bar.theme.accentBorder
+                        Text {
+                            id: calJoinTxt
+                            anchors.centerIn: parent
+                            text: "󰍫 Join"
+                            font.family: bar.theme.monoFamily
+                            font.pixelSize: 11
+                            color: bar.theme.accentInk
+                        }
+                        MouseArea {
+                            id: calJoinMa
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: {
+                                bar.hoverExpanded = false;
+                                bar.pinnedExpanded = false;
+                                if (calStrip.ev && calStrip.ev.meetUrl) {
+                                    bar.shell.runCommand(["xdg-open", calStrip.ev.meetUrl]);
+                                }
+                            }
+                        }
+                    }
+
+                    Text {
+                        visible: !calStrip.ev || calStrip.ev.meetUrl.length === 0
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: "󰃭"
+                        font.family: bar.theme.monoFamily
+                        font.pixelSize: 15
+                        color: bar.theme.accent
+                        opacity: 0.85
                     }
                 }
             }
