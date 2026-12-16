@@ -89,14 +89,27 @@ for _, pair in ipairs({
 end
 
 -- Dynamic per-monitor workspace stepping (+ Shift carries active window)
+-- Both CTRL+ALT and SUPER+ALT bind identically so holding Ctrl+Alt across GUI <-> Alacritty
+-- (where xremap swaps Super<->Ctrl) never misfires.
 hl.bind(wmMod .. " + Page_Up",          function() workspaces.step(-1) end,       { description = "Workspaces: Previous workspace" })
 hl.bind(wmMod .. " + Page_Down",        function() workspaces.step(1) end,        { description = "Workspaces: Next workspace" })
 hl.bind("CTRL + ALT + left",            function() workspaces.step(-1) end,       { description = "Workspaces: Previous workspace" })
 hl.bind("CTRL + ALT + right",           function() workspaces.step(1) end,        { description = "Workspaces: Next workspace" })
+hl.bind("SUPER + ALT + left",           function() workspaces.step(-1) end,       { description = "hidden: Previous workspace (xremap alias)" })
+hl.bind("SUPER + ALT + right",          function() workspaces.step(1) end,        { description = "hidden: Next workspace (xremap alias)" })
 hl.bind(wmMod .. " + SHIFT + Page_Up",  function() workspaces.step(-1, true) end, { description = "Workspaces: Carry window to previous workspace" })
 hl.bind(wmMod .. " + SHIFT + Page_Down",function() workspaces.step(1, true) end,  { description = "Workspaces: Carry window to next workspace" })
 hl.bind("CTRL + ALT + SHIFT + left",    function() workspaces.step(-1, true) end, { description = "Workspaces: Carry window to previous workspace" })
 hl.bind("CTRL + ALT + SHIFT + right",   function() workspaces.step(1, true) end,  { description = "Workspaces: Carry window to next workspace" })
+hl.bind("SUPER + ALT + SHIFT + left",   function() workspaces.step(-1, true) end, { description = "hidden: Carry window previous (xremap alias)" })
+hl.bind("SUPER + ALT + SHIFT + right",  function() workspaces.step(1, true) end,  { description = "hidden: Carry window next (xremap alias)" })
+
+-- Create a brand-new workspace left/right (between workspaces) with focused app,
+-- or reorder the entire current workspace left/right (pure Alt chords, invariant under xremap)
+hl.bind(wmMod .. " + comma",            function() workspaces.insertAndCarry(-1) end, { description = "Workspaces: Move window to new workspace left" })
+hl.bind(wmMod .. " + period",           function() workspaces.insertAndCarry(1) end,  { description = "Workspaces: Move window to new workspace right" })
+hl.bind(wmMod .. " + SHIFT + comma",    function() workspaces.reorder(-1) end,        { description = "Workspaces: Reorder current workspace left" })
+hl.bind(wmMod .. " + SHIFT + period",   function() workspaces.reorder(1) end,         { description = "Workspaces: Reorder current workspace right" })
 
 -- Select workspace 1..9 or carry active window to 1..10 (key 0 = 10th; matches .aerospace.toml on Alt)
 for i = 1, 10 do

@@ -108,6 +108,8 @@ PanelWindow {
             "slash": "/",
             "bracketright": "]",
             "bracketleft": "[",
+            "comma": ",",
+            "period": ".",
             "left": "←",
             "right": "→",
             "up": "↑",
@@ -149,6 +151,7 @@ PanelWindow {
                 const mods = decodeMods(b.modmask || 0);
                 const key = prettyKey(b.key);
                 const fullDesc = (b.description || "").trim();
+                if (fullDesc.startsWith("hidden:")) continue;
 
                 // Collapse repetitive workspace 1..9 / 1..0 entries into clean summary rows
                 if (/^Workspaces: Switch to workspace \d+$/.test(fullDesc)) {

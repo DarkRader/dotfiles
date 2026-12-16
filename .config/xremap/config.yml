@@ -51,12 +51,6 @@ keymap:
       C-Shift-slash: Super-Shift-slash
       C-Shift-0: Super-Shift-0
 
-      # Physical Ctrl + Alt + Left/Right (+ Shift) -> workspace stepping
-      Super-Alt-Left: C-Alt-Left
-      Super-Alt-Right: C-Alt-Right
-      Super-Alt-Shift-Left: C-Alt-Shift-Left
-      Super-Alt-Shift-Right: C-Alt-Shift-Right
-
       # macOS line & document cursor movement (physical Super + arrows/backspace)
       C-Left: Home
       C-Right: End

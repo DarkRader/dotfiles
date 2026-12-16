@@ -250,6 +250,131 @@ function M.select(index, move)
     target(ws, move)
 end
 
+-- Swap the current occupied workspace (with all its windows) one position left (-1) or right (+1).
+function M.reorder(direction)
+    local monitor = hl.get_active_monitor()
+    if not monitor or not monitor.active_workspace then return end
+    local activeWs = monitor.active_workspace
+    if activeWs.special or activeWs.windows <= 0 then return end
+
+    local list = M.list(monitor)
+    local curIdx
+    for i, w in ipairs(list) do
+        if w.id == activeWs.id then curIdx = i; break end
+    end
+    if not curIdx then return end
+
+    local targetIdx = curIdx + direction
+    while targetIdx >= 1 and targetIdx <= #list and list[targetIdx].windows <= 0 do
+        targetIdx = targetIdx + direction
+    end
+    if targetIdx < 1 or targetIdx > #list then return end
+
+    local idA = list[curIdx].id
+    local idB = list[targetIdx].id
+    if idA == idB then return end
+
+    finishCarry(monitor.name)
+
+    local maxId = 100
+    for _, w in ipairs(hl.get_workspaces()) do
+        if w.id and w.id > maxId then maxId = w.id end
+    end
+    local tempId = maxId + 100
+
+    for _, id in ipairs({ idA, idB }) do
+        if rules[id] then
+            rules[id].rule:set_enabled(false)
+            rules[id] = nil
+        end
+    end
+
+    hl.dispatch(hl.dsp.workspace.change_id({ workspace = idA, id = tempId }))
+    hl.dispatch(hl.dsp.workspace.change_id({ workspace = idB, id = idA }))
+    hl.dispatch(hl.dsp.workspace.change_id({ workspace = tempId, id = idB }))
+    schedule()
+end
+
+-- Create a brand-new workspace strictly to the left (-1) or right (+1) of the current
+-- workspace (between it and its neighbor) and move the focused window there.
+-- If the current workspace only contains 1 window, slides the workspace past its neighbor.
+function M.insertAndCarry(direction)
+    local monitor = hl.get_active_monitor()
+    local window = hl.get_active_window()
+    if not monitor or not monitor.active_workspace or not window or not window.mapped then return end
+
+    local activeWs = monitor.active_workspace
+    if activeWs.special then return end
+
+    local list = M.list(monitor)
+    local curIdx
+    for i, w in ipairs(list) do
+        if w.id == activeWs.id then curIdx = i; break end
+    end
+    if not curIdx then return end
+
+    -- Lone window on this workspace: reorder it past its neighbor instead of creating an empty hole
+    if activeWs.windows <= 1 then
+        M.reorder(direction)
+        return
+    end
+
+    -- If the adjacent workspace in `direction` is already empty, carry directly into it
+    local neighbor = list[curIdx + direction]
+    if neighbor and neighbor.windows == 0 then
+        target(neighbor, true, window)
+        return
+    end
+
+    local insertBeforeIdx = direction < 0 and curIdx or (curIdx + 1)
+    if insertBeforeIdx < 1 or insertBeforeIdx > #list then
+        target(neighbor, true, window)
+        return
+    end
+
+    local used = {}
+    for _, w in ipairs(hl.get_workspaces()) do
+        if w.id and w.id > 0 then used[w.id] = true end
+    end
+
+    local prevId = insertBeforeIdx > 1 and list[insertBeforeIdx - 1].id or 0
+    local nextId = list[insertBeforeIdx].id
+    local newId = nil
+    for cand = prevId + 1, nextId - 1 do
+        if not used[cand] then
+            newId = cand
+            break
+        end
+    end
+
+    finishCarry(monitor.name)
+
+    if not newId then
+        -- Consecutive IDs: shift occupied workspaces >= insertBeforeIdx rightwards to free `nextId`
+        local toShift = {}
+        for i = insertBeforeIdx, #list do
+            if list[i].windows > 0 then table.insert(toShift, list[i]) end
+        end
+        if #toShift > 0 then
+            local tailFree = toShift[#toShift].id + 1
+            while used[tailFree] do tailFree = tailFree + 1 end
+            for k = #toShift, 1, -1 do
+                local oldId = toShift[k].id
+                local destId = (k == #toShift) and tailFree or toShift[k + 1].id
+                if rules[oldId] then
+                    rules[oldId].rule:set_enabled(false)
+                    rules[oldId] = nil
+                end
+                hl.dispatch(hl.dsp.workspace.change_id({ workspace = oldId, id = destId }))
+            end
+        end
+        newId = nextId
+    end
+
+    hl.dispatch(hl.dsp.window.move({ window = window, workspace = newId, follow = true }))
+    schedule()
+end
+
 hl.on("workspace.active", function(workspace)
     schedule()
     local carry = workspace.monitor and carried[workspace.monitor.name]
