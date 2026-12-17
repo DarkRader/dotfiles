@@ -8,6 +8,7 @@ import Quickshell.Wayland
 Scope {
     id: osdRoot
 
+    required property var shell
     required property var theme
     required property var sys
 
@@ -75,6 +76,7 @@ Scope {
 
     // 1. Top OSD: Volume pill + Now Playing card (Super+Ctrl+N)
     PanelWindow {
+        screen: osdRoot.shell.primaryScreen
         visible: osdRoot.showing && (osdRoot.mode === "volume" || osdRoot.mode === "nowPlaying")
 
         anchors { top: true }
@@ -243,6 +245,7 @@ Scope {
 
     // 2. Bottom Raycast/Vicinae-style Action Toast (Play/Pause, Next, Previous, Seek ±10s)
     PanelWindow {
+        screen: osdRoot.shell.primaryScreen
         visible: osdRoot.showing && osdRoot.mode === "toast"
 
         anchors { bottom: true }

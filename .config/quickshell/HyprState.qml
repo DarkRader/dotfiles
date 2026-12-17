@@ -9,15 +9,19 @@ Scope {
 
     property string focusedMonitor: ""
     property int activeWorkspaceId: -1
+    property var monitors: []
     property var workspaces: []
     property var clients: []
     property string keyboardLayout: "EN"
 
-    readonly property var currentMonitorWorkspaces: {
-        const list = workspaces.filter(w => !focusedMonitor || w.monitor === focusedMonitor);
+    function workspacesForMonitor(monName) {
+        const target = monName || focusedMonitor;
+        const list = workspaces.filter(w => !target || w.monitor === target);
         list.sort((a, b) => a.id - b.id);
         return list;
     }
+
+    readonly property var currentMonitorWorkspaces: workspacesForMonitor(focusedMonitor)
 
     readonly property var activeWorkspace: {
         return workspaces.find(w => w.id === activeWorkspaceId) || null;
@@ -54,10 +58,10 @@ Scope {
         scheduleRefresh();
     }
 
-    // Create a brand-new workspace at slot `insertBeforeIdx` (including strictly between
-    // two existing occupied workspaces) and move `address` into it atomically.
-    function insertWorkspaceWithWindow(address, insertBeforeIdx) {
-        const list = currentMonitorWorkspaces;
+    // Create a brand-new workspace at slot `insertBeforeIdx` on `monName` (including strictly
+    // between two existing occupied workspaces) and move `address` into it atomically.
+    function insertWorkspaceWithWindow(address, insertBeforeIdx, monName) {
+        const list = workspacesForMonitor(monName || focusedMonitor);
         if (!address || list.length === 0) return -1;
 
         const idx = Math.max(0, Math.min(list.length, insertBeforeIdx));
@@ -101,7 +105,17 @@ Scope {
             }
         }
         if (gapId > 0) {
-            moveWindowToWorkspace(address, gapId);
+            const targetMon = monName || focusedMonitor;
+            if (targetMon && targetMon !== focusedMonitor) {
+                const safeMon = String(targetMon).replace(/[^a-zA-Z0-9._-]/g, "");
+                Quickshell.execDetached(["hyprctl", "--batch",
+                    "dispatch hl.dsp.window.move({ window = \"address:" + address + "\", workspace = " + gapId + ", follow = false }) ; " +
+                    "dispatch hl.dsp.workspace.move({ workspace = " + gapId + ", monitor = \"" + safeMon + "\" })"
+                ]);
+                scheduleRefresh();
+            } else {
+                moveWindowToWorkspace(address, gapId);
+            }
             postReorderRefresh.restart();
             return idx;
         }
@@ -127,6 +141,11 @@ Scope {
             cmds.push("dispatch hl.dsp.workspace.change_id({ workspace = " + toShift[k].id + ", id = " + destId + " })");
         }
         cmds.push("dispatch hl.dsp.window.move({ window = \"address:" + address + "\", workspace = " + nextId + ", follow = false })");
+        const targetMon2 = monName || focusedMonitor;
+        if (targetMon2 && targetMon2 !== focusedMonitor) {
+            const safeMon2 = String(targetMon2).replace(/[^a-zA-Z0-9._-]/g, "");
+            cmds.push("dispatch hl.dsp.workspace.move({ workspace = " + nextId + ", monitor = \"" + safeMon2 + "\" })");
+        }
 
         Quickshell.execDetached(["hyprctl", "--batch", cmds.join(" ; ")]);
         scheduleRefresh();
@@ -134,8 +153,8 @@ Scope {
         return idx;
     }
 
-    function reorderWorkspace(fromIdx, toIdx) {
-        const list = currentMonitorWorkspaces;
+    function reorderWorkspace(fromIdx, toIdx, monName) {
+        const list = workspacesForMonitor(monName || focusedMonitor);
         if (fromIdx < 0 || fromIdx >= list.length) return -1;
         const fromWs = list[fromIdx];
         if (!fromWs || fromWs.windows <= 0) return -1;
@@ -186,9 +205,45 @@ Scope {
         return occupied[dstPos].idx;
     }
 
+    function moveWorkspaceToMonitor(wsId, targetMonName, follow) {
+        if (!wsId || wsId <= 0 || !targetMonName) return;
+        const safeMon = String(targetMonName).replace(/[^a-zA-Z0-9._-]/g, "");
+        const followLua = follow ? "true" : "false";
+        Quickshell.execDetached([
+            "hyprctl", "eval",
+            "if darkraderWorkspaces then darkraderWorkspaces.moveWorkspaceToMonitor(" + wsId + ", \"" + safeMon + "\", " + followLua + ") end"
+        ]);
+        scheduleRefresh();
+        postReorderRefresh.restart();
+    }
+
+    function moveWindowToMonitor(address, targetMonName) {
+        if (!address || !targetMonName) return;
+        const targetMon = monitors.find(m => m.name === targetMonName);
+        if (targetMon && targetMon.activeWorkspaceId > 0) {
+            moveWindowToWorkspace(address, targetMon.activeWorkspaceId);
+            postReorderRefresh.restart();
+            return;
+        }
+        const list = workspacesForMonitor(targetMonName);
+        if (list.length > 0) {
+            moveWindowToWorkspace(address, list[0].id);
+            postReorderRefresh.restart();
+        }
+    }
+
+    function swapMonitors() {
+        Quickshell.execDetached([
+            "hyprctl", "eval",
+            "if darkraderWorkspaces then darkraderWorkspaces.swapMonitors() end"
+        ]);
+        scheduleRefresh();
+        postReorderRefresh.restart();
+    }
+
     Timer {
         id: postReorderRefresh
-        interval: 140
+        interval: 160
         onTriggered: root.refreshAll()
     }
 
@@ -254,10 +309,22 @@ Scope {
             onStreamFinished: {
                 try {
                     const list = JSON.parse(text);
-                    const focused = list.find(m => m.focused) || list[0];
+                    const mapped = list
+                        .filter(m => !m.disabled && (!m.mirrorOf || m.mirrorOf === "none"))
+                        .map(m => ({
+                            name: m.name || "",
+                            model: m.model || m.description || "",
+                            x: m.x || 0,
+                            y: m.y || 0,
+                            focused: !!m.focused,
+                            activeWorkspaceId: m.activeWorkspace?.id ?? -1,
+                        }))
+                        .sort((a, b) => (a.x !== b.x ? a.x - b.x : (a.y !== b.y ? a.y - b.y : a.name.localeCompare(b.name))));
+                    root.monitors = mapped;
+                    const focused = mapped.find(m => m.focused) || mapped[0];
                     if (focused) {
-                        root.focusedMonitor = focused.name || "";
-                        root.activeWorkspaceId = focused.activeWorkspace?.id ?? -1;
+                        root.focusedMonitor = focused.name;
+                        root.activeWorkspaceId = focused.activeWorkspaceId;
                     }
                 } catch (e) {}
             }

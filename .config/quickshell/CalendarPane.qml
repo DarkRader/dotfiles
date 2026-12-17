@@ -12,6 +12,7 @@ PanelWindow {
     required property var theme
     required property var cal
 
+    screen: shell.activeScreen
     visible: shell.activeOverlay === "calendar"
 
     anchors { top: true; bottom: true; left: true; right: true }

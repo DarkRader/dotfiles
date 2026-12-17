@@ -74,6 +74,7 @@ Scope {
 
     // 1. Floating top-right notification banners
     PanelWindow {
+        screen: root.shell.primaryScreen
         visible: root.popups.length > 0 && !root.centerOpen
 
         anchors { top: true; right: true }
@@ -169,6 +170,7 @@ Scope {
     // 2. Notification Center Drawer (Super+N)
     PanelWindow {
         id: notifWin
+        screen: root.shell.activeScreen
         visible: root.centerOpen
 
         anchors { top: true; bottom: true; left: true; right: true }

@@ -15,6 +15,8 @@ PanelWindow {
     required property var cal
     required property var notifs
 
+    screen: shell.primaryScreen
+
     property bool hoverExpanded: false
     property bool pinnedExpanded: false
     property string focusId: "wifi"
@@ -118,7 +120,10 @@ PanelWindow {
         } else if (focusId === "sound") {
             if (secondary) bar.sys.toggleAudioMute();
             else bar.openOverlayFromBar("mixer");
-        } else if (focusId === "stats") bar.openOverlayFromBar("stats");
+        } else if (focusId === "stats") {
+            if (secondary) bar.openOverlayFromBar("displays");
+            else bar.openOverlayFromBar("stats");
+        }
         else if (focusId === "clip") {
             if (secondary) {
                 bar.hoverExpanded = false;
@@ -712,7 +717,11 @@ PanelWindow {
                             }
                             MouseArea {
                                 id: statsTileMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
-                                onClicked: bar.openOverlayFromBar("stats")
+                                acceptedButtons: Qt.LeftButton | Qt.RightButton
+                                onClicked: mouse => {
+                                    if (mouse.button === Qt.RightButton) bar.openOverlayFromBar("displays");
+                                    else bar.openOverlayFromBar("stats");
+                                }
                             }
                         }
 

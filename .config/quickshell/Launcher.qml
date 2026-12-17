@@ -13,6 +13,7 @@ PanelWindow {
     required property var theme
     required property var hypr
 
+    screen: shell.activeScreen
     visible: shell.activeOverlay === "launcher"
 
     anchors { top: true; bottom: true; left: true; right: true }
@@ -101,6 +102,7 @@ PanelWindow {
     }
 
     readonly property var quickCommands: [
+        { id: "displays",    title: "Displays & Monitors",   subtitle: "Arrange screens, main display, scale & mirror", icon: "󰍹", action: () => shell.toggleOverlay("displays") },
         { id: "calendar",    title: "Google Calendar",       subtitle: "My Schedule, join meetings & add events", icon: "󰃭", action: () => shell.toggleOverlay("calendar") },
         { id: "shortcuts",   title: "Keyboard Shortcuts",    subtitle: "Live Hyprland & Quickshell sheet", icon: "󰌌", action: () => shell.toggleOverlay("shortcuts") },
         { id: "speedtest",   title: "Speedtest",             subtitle: "Measure Ping, Download & Upload", icon: "󰓅", action: () => shell.toggleOverlay("speedtest") },

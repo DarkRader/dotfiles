@@ -48,6 +48,7 @@ keymap:
       C-Shift-n: Super-Shift-n
       C-Shift-v: Super-Shift-v
       C-Shift-c: Super-Shift-c
+      C-Shift-p: Super-Shift-p
       C-Shift-m: Super-Shift-m
       C-Shift-slash: Super-Shift-slash
       C-Shift-0: Super-Shift-0

@@ -7,9 +7,32 @@ ShellRoot {
     id: root
 
     property bool barVisible: true
-    property string activeOverlay: "" // "", "launcher", "overview", "clipboard", "bluetooth", "mixer", "stats", "speedtest", "calendar", "shortcuts", "notifications", "power"
+    property string activeOverlay: "" // "", "launcher", "overview", "clipboard", "bluetooth", "mixer", "stats", "speedtest", "calendar", "displays", "shortcuts", "notifications", "power"
 
     readonly property alias clock: systemClock
+
+    function screenByName(name) {
+        const list = Quickshell.screens;
+        if (!list || list.length === 0) return null;
+        if (name) {
+            for (let i = 0; i < list.length; i++) {
+                if (list[i] && list[i].name === name) return list[i];
+            }
+        }
+        return null;
+    }
+
+    // Main Display (for TopBar, Notifications, OSD) — follows your chosen Main Display in DisplaysPane
+    readonly property var primaryScreen: {
+        return screenByName(displays.primaryMonitor)
+            || screenByName(hypr.focusedMonitor)
+            || (Quickshell.screens.length > 0 ? Quickshell.screens[0] : null);
+    }
+
+    // Active Display (for Launcher, Calendar, Displays, Overview, etc.) — opens on whichever screen has focus
+    readonly property var activeScreen: {
+        return screenByName(hypr.focusedMonitor) || primaryScreen;
+    }
 
     function toggleOverlay(name) {
         activeOverlay = activeOverlay === name ? "" : name;
@@ -66,6 +89,7 @@ ShellRoot {
         function toggleMixer() { root.toggleOverlay("mixer"); }
         function toggleSpeedtest() { root.toggleOverlay("speedtest"); }
         function toggleCalendar() { root.toggleOverlay("calendar"); }
+        function toggleDisplays() { root.toggleOverlay("displays"); }
         function toggleShortcuts() { root.toggleOverlay("shortcuts"); }
         function toggleNotifications() { root.toggleOverlay("notifications"); }
         function togglePower() { root.toggleOverlay("power"); }
@@ -113,6 +137,7 @@ ShellRoot {
     HyprState { id: hypr }
     SystemState { id: sys }
     CalendarState { id: cal }
+    DisplayState { id: displays }
 
     Notifications {
         id: notifs
@@ -175,6 +200,12 @@ ShellRoot {
         cal: cal
     }
 
+    DisplaysPane {
+        shell: root
+        theme: theme
+        displays: displays
+    }
+
     ShortcutsPane {
         shell: root
         theme: theme
@@ -182,6 +213,7 @@ ShellRoot {
 
     OsdPopup {
         id: osd
+        shell: root
         theme: theme
         sys: sys
     }

@@ -12,6 +12,7 @@ PanelWindow {
     required property var shell
     required property var theme
 
+    screen: shell.activeScreen
     visible: shell.activeOverlay === "shortcuts"
 
     anchors { top: true; bottom: true; left: true; right: true }

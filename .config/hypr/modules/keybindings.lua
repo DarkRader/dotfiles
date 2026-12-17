@@ -32,6 +32,7 @@ hl.bind(shellMod .. " + A",           qsIpc("toggleMixer"),         { descriptio
 hl.bind(shellMod .. " + N",           qsIpc("toggleNotifications"), { description = "Shell: Notification Center" })
 hl.bind(shellMod .. " + V",           qsIpc("toggleClipboard"),     { description = "Shell: Clipboard History" })
 hl.bind(shellMod .. " + C",           qsIpc("toggleCalendar"),      { description = "Shell: Google Calendar & Schedule" })
+hl.bind(shellMod .. " + P",           qsIpc("toggleDisplays"),      { description = "Shell: Displays & Monitor Arrangement" })
 hl.bind(shellMod .. " + M",           qsIpc("togglePower"),         { description = "Shell: Power & Session Menu" })
 hl.bind(mediaMod .. " + L",           hl.dsp.exec_cmd("loginctl lock-session"), { description = "Shell: Lock screen" })
 hl.bind(mediaMod .. " + SHIFT + F",   qsIpc("toggleBar"),           { description = "Shell: Show / hide Top Pill" })
@@ -111,6 +112,13 @@ hl.bind(wmMod .. " + comma",            function() workspaces.insertAndCarry(-1)
 hl.bind(wmMod .. " + period",           function() workspaces.insertAndCarry(1) end,  { description = "Workspaces: Move window to new workspace right" })
 hl.bind(wmMod .. " + SHIFT + comma",    function() workspaces.reorder(-1) end,        { description = "Workspaces: Reorder current workspace left" })
 hl.bind(wmMod .. " + SHIFT + period",   function() workspaces.reorder(1) end,         { description = "Workspaces: Reorder current workspace right" })
+
+-- Multi-monitor focus, move app, move whole workspace, and swap monitors
+hl.bind(wmMod .. " + O",                function() workspaces.focusMonitor(1) end,                   { description = "Workspaces: Focus next monitor" })
+hl.bind(wmMod .. " + SHIFT + O",        function() workspaces.moveWindowToMonitor() end,             { description = "Workspaces: Move focused app to next monitor" })
+hl.bind(wmMod .. " + SHIFT + Tab",      function() workspaces.moveWorkspaceToMonitor(nil, nil, true) end, { description = "Workspaces: Move current workspace to next monitor" })
+hl.bind("CTRL + ALT + O",               function() workspaces.swapMonitors() end,                    { description = "Workspaces: Swap active workspaces between monitors" })
+hl.bind("SUPER + ALT + O",              function() workspaces.swapMonitors() end,                    { description = "hidden: Swap active workspaces between monitors (xremap alias)" })
 
 -- Select workspace 1..9 or carry active window to 1..10 (key 0 = 10th; matches .aerospace.toml on Alt)
 for i = 1, 10 do

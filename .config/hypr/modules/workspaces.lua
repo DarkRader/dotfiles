@@ -375,6 +375,125 @@ function M.insertAndCarry(direction)
     schedule()
 end
 
+-- =========================================================================
+-- Multi-monitor helpers (focus, move focused app, move whole workspace, swap)
+-- =========================================================================
+local function enabledMonitors()
+    local list = {}
+    for _, m in ipairs(hl.get_monitors()) do
+        if m.enabled and not m.is_mirror then
+            table.insert(list, m)
+        end
+    end
+    table.sort(list, function(a, b)
+        if a.x ~= b.x then return a.x < b.x end
+        if a.y ~= b.y then return a.y < b.y end
+        return a.name < b.name
+    end)
+    return list
+end
+
+local function findMonitorByName(name)
+    if not name or name == "" then return nil end
+    for _, m in ipairs(enabledMonitors()) do
+        if m.name == name then return m end
+    end
+    return nil
+end
+
+function M.otherMonitor(current, delta)
+    local mons = enabledMonitors()
+    if #mons < 2 then return nil end
+    local cur = current or hl.get_active_monitor()
+    local curIdx = 1
+    if cur then
+        for i, m in ipairs(mons) do
+            if m.name == cur.name then curIdx = i; break end
+        end
+    end
+    local step = (delta and delta < 0) and -1 or 1
+    local nextIdx = ((curIdx - 1 + step) % #mons) + 1
+    return mons[nextIdx]
+end
+
+function M.focusMonitor(delta)
+    local target = M.otherMonitor(hl.get_active_monitor(), delta or 1)
+    if not target then return end
+    hl.dispatch(hl.dsp.focus({ monitor = target.name }))
+end
+
+function M.moveWindowToMonitor(targetName, window)
+    local win = window or hl.get_active_window()
+    if not win or not win.mapped then return end
+    local srcMon = (win.workspace and win.workspace.monitor) or hl.get_active_monitor()
+    local target = findMonitorByName(targetName) or M.otherMonitor(srcMon, 1)
+    if not target or (srcMon and target.name == srcMon.name) then return end
+
+    local destWs = target.active_workspace
+    if not destWs or not destWs.id or destWs.id <= 0 then
+        local tList = M.list(target)
+        destWs = tList[1]
+    end
+    if not destWs or not destWs.id then return end
+
+    if srcMon then finishCarry(srcMon.name) end
+    hl.dispatch(hl.dsp.window.move({ window = win, workspace = destWs.id, follow = true }))
+    hl.dispatch(hl.dsp.focus({ window = win }))
+    schedule()
+end
+
+function M.moveWorkspaceToMonitor(wsId, targetName, follow)
+    local ws = nil
+    if wsId and wsId > 0 then
+        for _, w in ipairs(hl.get_workspaces()) do
+            if w.id == wsId then ws = w; break end
+        end
+    else
+        local mon = hl.get_active_monitor()
+        ws = mon and mon.active_workspace
+    end
+    if not ws or not ws.id or ws.id <= 0 or ws.special then return end
+    if ws.windows <= 0 then return end
+
+    local srcMon = ws.monitor or hl.get_active_monitor()
+    local target = findMonitorByName(targetName) or M.otherMonitor(srcMon, 1)
+    if not target or (srcMon and target.name == srcMon.name) then return end
+
+    if srcMon then finishCarry(srcMon.name) end
+    if rules[ws.id] then
+        rules[ws.id].rule:set_enabled(false)
+        rules[ws.id] = nil
+    end
+
+    hl.dispatch(hl.dsp.workspace.move({ workspace = ws.id, monitor = target.name }))
+    if follow ~= false then
+        hl.dispatch(hl.dsp.focus({ workspace = ws.id }))
+    end
+    schedule()
+end
+
+function M.swapMonitors()
+    local cur = hl.get_active_monitor()
+    local other = M.otherMonitor(cur, 1)
+    if not cur or not other or cur.name == other.name then return end
+
+    finishCarry(cur.name)
+    finishCarry(other.name)
+
+    for _, m in ipairs({ cur, other }) do
+        local aw = m.active_workspace
+        if aw and aw.id and rules[aw.id] then
+            rules[aw.id].rule:set_enabled(false)
+            rules[aw.id] = nil
+        end
+    end
+
+    hl.dispatch(hl.dsp.workspace.swap_monitors({ monitor1 = cur.name, monitor2 = other.name }))
+    schedule()
+end
+
+_G.darkraderWorkspaces = M
+
 hl.on("workspace.active", function(workspace)
     schedule()
     local carry = workspace.monitor and carried[workspace.monitor.name]

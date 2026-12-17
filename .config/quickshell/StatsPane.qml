@@ -10,6 +10,7 @@ PanelWindow {
     required property var theme
     required property var sys
 
+    screen: shell.activeScreen
     visible: shell.activeOverlay === "stats"
 
     anchors { top: true; bottom: true; left: true; right: true }
