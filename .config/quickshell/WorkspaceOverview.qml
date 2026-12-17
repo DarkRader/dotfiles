@@ -644,9 +644,10 @@ PanelWindow {
     readonly property int widestStripWidth: {
         let maxW = 640;
         const mons = displayMonitors;
+        const pad = multiMonitor ? 64 : 44;
         for (let i = 0; i < mons.length; i++) {
             const count = hypr.workspacesForMonitor(mons[i].name).length;
-            const w = count * 244 + Math.max(0, count - 1) * 14 + 48;
+            const w = count * 244 + Math.max(0, count - 1) * 14 + pad;
             if (w > maxW) maxW = w;
         }
         return maxW;
@@ -754,6 +755,7 @@ PanelWindow {
 
             // --- Per-Monitor Workspace Strips ---
             Flickable {
+                id: stripsFlick
                 width: parent.width
                 height: parent.height - 38
                 contentWidth: width
@@ -763,7 +765,7 @@ PanelWindow {
 
                 Column {
                     id: stripsCol
-                    width: parent.width
+                    width: stripsFlick.width
                     spacing: 12
 
                     Repeater {
@@ -786,7 +788,7 @@ PanelWindow {
                             readonly property real rowWidth: stripCardsRow.implicitWidth
 
                             width: stripsCol.width
-                            height: overview.multiMonitor ? 244 : (stripsCol.parent.height)
+                            height: overview.multiMonitor ? 244 : stripsFlick.height
                             radius: overview.multiMonitor ? 18 : 0
                             color: isMonDropTarget
                                 ? overview.theme.accentFill

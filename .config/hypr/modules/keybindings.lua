@@ -43,9 +43,9 @@ local shotRegion = "PATH=\"" .. nixBin .. ":$PATH\" sh -c 'mkdir -p \"$HOME/Pict
 local shotScreen = "PATH=\"" .. nixBin .. ":$PATH\" sh -c 'mkdir -p \"$HOME/Pictures/Screenshots\" && FILE=\"$HOME/Pictures/Screenshots/shot-$(date +%Y%m%d-%H%M%S).png\" && grim - | tee \"$FILE\" | wl-copy && notify-send \"Screenshot saved\" \"Copied & saved to $(basename \"$FILE\")\"'"
 local pickColor  = "PATH=\"" .. nixBin .. ":$PATH\" sh -c 'COLOR=\"$(hyprpicker -a)\" && [ -n \"$COLOR\" ] && notify-send \"Color copied\" \"$COLOR\"'"
 
-hl.bind("Print",                             hl.dsp.exec_cmd(shotRegion), { description = "Capture: Region screenshot (clipboard & file)" })
+hl.bind(shellMod .. " + 4",                  hl.dsp.exec_cmd(shotRegion), { description = "Capture: Region screenshot (clipboard & file)" })
 hl.bind(wmMod .. " + bracketright",          hl.dsp.exec_cmd(shotRegion), { description = "Capture: Region screenshot (clipboard & file)" })
-hl.bind("ALT + Print",                       hl.dsp.exec_cmd(shotScreen), { description = "Capture: Fullscreen screenshot (clipboard & file)" })
+hl.bind(shellMod .. " + 3",                  hl.dsp.exec_cmd(shotScreen), { description = "Capture: Fullscreen screenshot (clipboard & file)" })
 hl.bind(wmMod .. " + SHIFT + bracketright",  hl.dsp.exec_cmd(shotScreen), { description = "Capture: Fullscreen screenshot (clipboard & file)" })
 hl.bind(shellMod .. " + 0",                  hl.dsp.exec_cmd(pickColor),  { description = "Capture: Pick screen hex color" })
 
@@ -117,8 +117,8 @@ hl.bind(wmMod .. " + SHIFT + period",   function() workspaces.reorder(1) end,   
 hl.bind(wmMod .. " + O",                function() workspaces.focusMonitor(1) end,                   { description = "Workspaces: Focus next monitor" })
 hl.bind(wmMod .. " + SHIFT + O",        function() workspaces.moveWindowToMonitor() end,             { description = "Workspaces: Move focused app to next monitor" })
 hl.bind(wmMod .. " + SHIFT + Tab",      function() workspaces.moveWorkspaceToMonitor(nil, nil, true) end, { description = "Workspaces: Move current workspace to next monitor" })
-hl.bind("CTRL + ALT + O",               function() workspaces.swapMonitors() end,                    { description = "Workspaces: Swap active workspaces between monitors" })
-hl.bind("SUPER + ALT + O",              function() workspaces.swapMonitors() end,                    { description = "hidden: Swap active workspaces between monitors (xremap alias)" })
+hl.bind("CTRL + ALT + O",               function() workspaces.swapMonitors() end,                    { description = "Workspaces: Swap all workspaces between monitors" })
+hl.bind("SUPER + ALT + O",              function() workspaces.swapMonitors() end,                    { description = "hidden: Swap all workspaces between monitors (xremap alias)" })
 
 -- Select workspace 1..9 or carry active window to 1..10 (key 0 = 10th; matches .aerospace.toml on Alt)
 for i = 1, 10 do

@@ -51,6 +51,8 @@ keymap:
       C-Shift-p: Super-Shift-p
       C-Shift-m: Super-Shift-m
       C-Shift-slash: Super-Shift-slash
+      C-Shift-3: Super-Shift-3
+      C-Shift-4: Super-Shift-4
       C-Shift-0: Super-Shift-0
 
       # macOS line & document cursor movement (physical Super + arrows/backspace)

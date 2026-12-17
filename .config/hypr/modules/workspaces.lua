@@ -480,15 +480,56 @@ function M.swapMonitors()
     finishCarry(cur.name)
     finishCarry(other.name)
 
-    for _, m in ipairs({ cur, other }) do
-        local aw = m.active_workspace
-        if aw and aw.id and rules[aw.id] then
-            rules[aw.id].rule:set_enabled(false)
-            rules[aw.id] = nil
+    local curAll = M.list(cur)
+    local otherAll = M.list(other)
+    local curOccupied, otherOccupied = {}, {}
+    local curActiveId = cur.active_workspace and cur.active_workspace.id or nil
+    local otherActiveId = other.active_workspace and other.active_workspace.id or nil
+    local curActiveWasOccupied, otherActiveWasOccupied = false, false
+
+    for _, w in ipairs(curAll) do
+        if rules[w.id] then
+            rules[w.id].rule:set_enabled(false)
+            rules[w.id] = nil
+        end
+        if w.windows > 0 then
+            table.insert(curOccupied, w.id)
+            if w.id == curActiveId then curActiveWasOccupied = true end
+        end
+    end
+    for _, w in ipairs(otherAll) do
+        if rules[w.id] then
+            rules[w.id].rule:set_enabled(false)
+            rules[w.id] = nil
+        end
+        if w.windows > 0 then
+            table.insert(otherOccupied, w.id)
+            if w.id == otherActiveId then otherActiveWasOccupied = true end
         end
     end
 
-    hl.dispatch(hl.dsp.workspace.swap_monitors({ monitor1 = cur.name, monitor2 = other.name }))
+    if #curOccupied == 0 and #otherOccupied == 0 then return end
+
+    for _, id in ipairs(curOccupied) do
+        hl.dispatch(hl.dsp.workspace.move({ workspace = id, monitor = other.name }))
+    end
+    for _, id in ipairs(otherOccupied) do
+        hl.dispatch(hl.dsp.workspace.move({ workspace = id, monitor = cur.name }))
+    end
+
+    -- Restore active view on each swapped monitor
+    if otherActiveWasOccupied and otherActiveId then
+        hl.dispatch(hl.dsp.focus({ workspace = otherActiveId }))
+    elseif #otherOccupied > 0 then
+        hl.dispatch(hl.dsp.focus({ workspace = otherOccupied[1] }))
+    end
+
+    if curActiveWasOccupied and curActiveId then
+        hl.dispatch(hl.dsp.focus({ workspace = curActiveId }))
+    elseif #curOccupied > 0 then
+        hl.dispatch(hl.dsp.focus({ workspace = curOccupied[1] }))
+    end
+
     schedule()
 end
 
