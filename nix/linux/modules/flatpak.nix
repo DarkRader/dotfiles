@@ -15,6 +15,7 @@
       "dev.zed.Zed"
       "org.videolan.VLC"
       "com.stremio.Stremio"
+      "com.prusa3d.PrusaSlicer"
     ];
   };
 }
