@@ -14,6 +14,7 @@ in
     # Configure Helium external extensions and shared settings
     HELIUM_EXT_DIR="${dataDir}/External Extensions"
     mkdir -p "$HELIUM_EXT_DIR"
+    rm -f "$HELIUM_EXT_DIR"/*.json
     ${lib.concatMapStringsSep "\n" (extId: ''
       printf '%s\n' '${helium.externalExtensionJson}' > "$HELIUM_EXT_DIR/${extId}.json"
     '') allExtensions}

@@ -5,23 +5,38 @@ rec {
   # Cross-platform Chrome Web Store extension IDs
   extensions = [
     "beakmhbijpdhipnjhnclmhgjlddhidpe" # linkding extension
+    "nngceckbapebfimnlniiiahkandclblb" # Bitwarden Password Manager
   ];
 
   # macOS-only Chrome Web Store extension IDs
   macosExtensions = [
     "pdnojahnhpgmdhjdhgphgdcecehkbhfo" # Open In IINA
-    "pejdijmoenmkgeppbflobdenhhabjlaj" # iCloud Passwords
   ];
 
   externalExtensionJson = builtins.toJSON {
     external_update_url = chromeWebStoreUpdateUrl;
   };
 
+  # Shared start page (New Tab) wallpaper
+  wallpaper = ../wallpapers/moonlit-azure.jpg;
+
   # Non-sensitive Helium UI, appearance, and browser settings merged into Default/Preferences
   preferences = {
+    bookmark_bar = {
+      show_on_all_tabs = false;
+      show_tab_groups = true;
+      visibility_state = 1;
+    };
     browser = {
       theme = {
         color_scheme2 = 2; # Dark mode
+        color_variant2 = 1;
+        user_color2 = -16042128; # Custom eyedropper theme color
+      };
+    };
+    extensions = {
+      theme = {
+        id = "user_color_theme_id";
       };
     };
     helium = {
@@ -41,6 +56,11 @@ rec {
     intl = {
       selected_languages = "en-GB,en-US,en";
     };
+    ntp = {
+      custom_background_local_to_device = true;
+      shortcust_visible = false; # Chromium's exact key spelling (hides New Tab shortcuts)
+      shortcuts_auto_removal_disabled = true;
+    };
     privacy_sandbox = {
       first_party_sets_enabled = false;
     };
@@ -58,6 +78,9 @@ rec {
     ''
       DATA_DIR="${dataDir}"
       mkdir -p "$DATA_DIR/Default"
+      if ! cmp -s "${wallpaper}" "$DATA_DIR/Default/background.jpg" 2>/dev/null; then
+        install -m 644 "${wallpaper}" "$DATA_DIR/Default/background.jpg"
+      fi
       ${pkgs.python3}/bin/python3 - "$DATA_DIR" ${lib.escapeShellArg prefsJson} <<'EOF'
 import json
 import os
