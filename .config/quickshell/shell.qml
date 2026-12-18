@@ -7,7 +7,11 @@ ShellRoot {
     id: root
 
     property bool barVisible: true
-    property string activeOverlay: "" // "", "launcher", "overview", "clipboard", "bluetooth", "mixer", "stats", "speedtest", "calendar", "displays", "shortcuts", "notifications", "power"
+    property string activeOverlay: "" // "", "launcher", "overview", "clipboard", "snippets", "bluetooth", "mixer", "stats", "speedtest", "calendar", "displays", "shortcuts", "notifications", "power"
+
+    onActiveOverlayChanged: {
+        snippets.setPaused(activeOverlay === "snippets" || activeOverlay === "launcher");
+    }
 
     readonly property alias clock: systemClock
 
@@ -50,6 +54,10 @@ ShellRoot {
         Quickshell.execDetached(["wl-copy", text]);
     }
 
+    function showToast(glyph, label) {
+        osd.showToast(glyph, label);
+    }
+
     function screenshotRegion() {
         Quickshell.execDetached([
             "sh", "-c",
@@ -85,6 +93,7 @@ ShellRoot {
         function toggleLauncher() { root.toggleOverlay("launcher"); }
         function toggleOverview() { root.toggleOverlay("overview"); }
         function toggleClipboard() { root.toggleOverlay("clipboard"); }
+        function toggleSnippets() { root.toggleOverlay("snippets"); }
         function toggleBluetooth() { root.toggleOverlay("bluetooth"); }
         function toggleMixer() { root.toggleOverlay("mixer"); }
         function toggleSpeedtest() { root.toggleOverlay("speedtest"); }
@@ -138,6 +147,7 @@ ShellRoot {
     SystemState { id: sys }
     CalendarState { id: cal }
     DisplayState { id: displays }
+    SnippetsState { id: snippets }
 
     Notifications {
         id: notifs
@@ -159,6 +169,7 @@ ShellRoot {
         shell: root
         theme: theme
         hypr: hypr
+        snippetsState: snippets
     }
 
     WorkspaceOverview {
@@ -170,6 +181,12 @@ ShellRoot {
     ClipboardPane {
         shell: root
         theme: theme
+    }
+
+    SnippetsPane {
+        shell: root
+        theme: theme
+        snippetsState: snippets
     }
 
     BluetoothPane {

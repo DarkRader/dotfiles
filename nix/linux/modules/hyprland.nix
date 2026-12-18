@@ -2,6 +2,8 @@
 let
   wallpaper = ../../wallpapers/moonlit-azure.jpg;
   quickshellEntry = "${homeDirectory}/.config/quickshell/shell.qml";
+  snippetsDaemon = "${homeDirectory}/.config/quickshell/snippets_daemon.py";
+  snippetsPython = pkgs.python3.withPackages (ps: [ ps.evdev ]);
 in
 {
   # Hyprland desktop shell & utility packages (declarative via Home Manager)
@@ -9,6 +11,7 @@ in
     quickshell
     hypridle
     xremap
+    wtype
     cliphist
     grim
     slurp
@@ -144,6 +147,30 @@ in
 
     Service = {
       ExecStart = "${pkgs.xremap}/bin/xremap --watch=device ${homeDirectory}/.config/xremap/config.yml";
+      Restart = "on-failure";
+      RestartSec = 3;
+    };
+
+    Install = {
+      WantedBy = [ "graphical-session.target" ];
+    };
+  };
+
+  # Global Raycast-style text snippet auto-expander (!gmail, !phone, etc.) for Hyprland.
+  # Reads passively from xremap's virtual keyboard via evdev and expands via Wayland wtype.
+  systemd.user.services.snippets-expander = {
+    Unit = {
+      Description = "Raycast-style text snippet auto-expander for Hyprland";
+      PartOf = [ "graphical-session.target" ];
+      After = [ "graphical-session.target" "xremap.service" ];
+      ConditionEnvironment = "HYPRLAND_INSTANCE_SIGNATURE";
+    };
+
+    Service = {
+      Environment = [
+        "PATH=${pkgs.wtype}/bin:${homeDirectory}/.nix-profile/bin:/usr/local/bin:/usr/bin:/bin"
+      ];
+      ExecStart = "${snippetsPython}/bin/python3 ${snippetsDaemon}";
       Restart = "on-failure";
       RestartSec = 3;
     };

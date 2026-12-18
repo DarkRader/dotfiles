@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "enabled": true,
+  "snippets": [
+    {
+      "trigger": "!gmail",
+      "name": "Personal Gmail",
+      "content": "artyom.20century@gmail.com"
+    },
+    {
+      "trigger": "!phone",
+      "name": "Phone Number",
+      "content": "+420776757913"
+    }
+  ]
+}

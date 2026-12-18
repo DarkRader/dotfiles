@@ -12,6 +12,7 @@ PanelWindow {
     required property var shell
     required property var theme
     required property var hypr
+    required property var snippetsState
 
     screen: shell.activeScreen
     visible: shell.activeOverlay === "launcher"
@@ -108,6 +109,7 @@ PanelWindow {
         { id: "speedtest",   title: "Speedtest",             subtitle: "Measure Ping, Download & Upload", icon: "󰓅", action: () => shell.toggleOverlay("speedtest") },
         { id: "overview",    title: "Workspace Overview",    subtitle: "View all workspaces and windows", icon: "󰕰", action: () => shell.toggleOverlay("overview") },
         { id: "clipboard",   title: "Clipboard History",     subtitle: "Search recent clipboard entries", icon: "󰅌", action: () => shell.toggleOverlay("clipboard") },
+        { id: "snippets",    title: "Text Snippets",         subtitle: "Auto-expanding triggers (!gmail, !phone) & manager", icon: "󰅍", action: () => shell.toggleOverlay("snippets") },
         { id: "bluetooth",   title: "Bluetooth Devices",     subtitle: "Scan, pair, and connect devices", icon: "󰂯", action: () => shell.toggleOverlay("bluetooth") },
         { id: "mixer",       title: "Sound Mixer",           subtitle: "Volume sliders & output device",  icon: "󰕾", action: () => shell.toggleOverlay("mixer") },
         { id: "stats",       title: "System Stats",          subtitle: "CPU, RAM, battery & uptime",      icon: "󰄪", action: () => shell.toggleOverlay("stats") },
@@ -154,6 +156,25 @@ PanelWindow {
                     value: ans,
                 });
             }
+        }
+
+        // 2a. Matching text snippets when typing "!" prefix or >= 2 chars
+        if (snippetsState && snippetsState.snippets && (q.startsWith("!") || q.length >= 2)) {
+            for (const s of snippetsState.snippets) {
+                const hay = (s.trigger + " " + (s.name || "") + " " + s.content).toLowerCase();
+                if (q === "!" || hay.includes(q)) {
+                    items.push({
+                        kind: "snippet",
+                        title: s.content.replace(/\n/g, " ↵ "),
+                        subtitle: (s.name ? s.name + " · " : "") + "Enter copy · Shift+Enter type",
+                        glyph: "󰅍",
+                        badge: s.trigger,
+                        trigger: s.trigger,
+                        value: s.content,
+                    });
+                }
+            }
+            if (q.startsWith("!")) return items;
         }
 
         // 2b. Direct command matching without ">" prefix (Raycast/Vicinae style, e.g. type "speed", "cal", "sched")
@@ -233,7 +254,7 @@ PanelWindow {
         if (selectedIndex >= results.length) selectedIndex = Math.max(0, results.length - 1);
     }
 
-    function activateItem(item) {
+    function activateItem(item, shiftPressed) {
         if (!item) return;
         shell.closeOverlays();
         if (item.kind === "app" && item.entry) {
@@ -243,6 +264,13 @@ PanelWindow {
             hypr.focusWindow(item.address, item.workspaceId);
         } else if (item.kind === "calc") {
             shell.copyText(item.value);
+        } else if (item.kind === "snippet") {
+            if (shiftPressed) {
+                snippetsState.typeIntoFocusedWindow(item.value);
+            } else {
+                shell.copyText(item.value);
+                shell.showToast("󰅌", "Copied " + item.trigger);
+            }
         } else if (item.kind === "cmd" && item.action) {
             item.action();
         }
@@ -411,8 +439,8 @@ PanelWindow {
                         }
 
                         Keys.onEscapePressed: launcher.shell.closeOverlays()
-                        Keys.onReturnPressed: launcher.activateItem(launcher.results[launcher.selectedIndex])
-                        Keys.onEnterPressed: launcher.activateItem(launcher.results[launcher.selectedIndex])
+                        Keys.onReturnPressed: event => launcher.activateItem(launcher.results[launcher.selectedIndex], !!(event.modifiers & Qt.ShiftModifier))
+                        Keys.onEnterPressed: event => launcher.activateItem(launcher.results[launcher.selectedIndex], !!(event.modifiers & Qt.ShiftModifier))
                         Keys.onPressed: event => {
                             const alt = !!(event.modifiers & Qt.AltModifier);
                             const ctrl = !!(event.modifiers & (Qt.ControlModifier | Qt.MetaModifier));
@@ -443,7 +471,7 @@ PanelWindow {
                         Text {
                             anchors.fill: parent
                             verticalAlignment: Text.AlignVCenter
-                            text: "Search apps, windows, =math, or >commands..."
+                            text: "Search apps, windows, !snippets, =math, or >commands..."
                             font: parent.font
                             color: launcher.theme.muted
                             visible: parent.text.length === 0

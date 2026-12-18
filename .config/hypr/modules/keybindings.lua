@@ -31,6 +31,7 @@ hl.bind(shellMod .. " + B",           qsIpc("toggleBluetooth"),     { descriptio
 hl.bind(shellMod .. " + A",           qsIpc("toggleMixer"),         { description = "Shell: Sound Mixer" })
 hl.bind(shellMod .. " + N",           qsIpc("toggleNotifications"), { description = "Shell: Notification Center" })
 hl.bind(shellMod .. " + V",           qsIpc("toggleClipboard"),     { description = "Shell: Clipboard History" })
+hl.bind(shellMod .. " + S",           qsIpc("toggleSnippets"),      { description = "Shell: Text Snippets & Auto-Expand" })
 hl.bind(shellMod .. " + C",           qsIpc("toggleCalendar"),      { description = "Shell: Google Calendar & Schedule" })
 hl.bind(shellMod .. " + P",           qsIpc("toggleDisplays"),      { description = "Shell: Displays & Monitor Arrangement" })
 hl.bind(shellMod .. " + M",           qsIpc("togglePower"),         { description = "Shell: Power & Session Menu" })
