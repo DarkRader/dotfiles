@@ -1,6 +1,9 @@
 # Shared Helium browser configuration (extensions and preferences) across macOS and Linux.
 rec {
-  chromeWebStoreUpdateUrl = "https://clients2.google.com/service/update2/crx";
+  # Helium strips `prodversion` from extension update requests for privacy, causing
+  # direct requests to clients2.google.com to return `status="noupdate"`. Helium's
+  # official extension proxy handles anonymized requests and serves signed CRX files.
+  extensionUpdateUrl = "https://services.helium.imput.net/ext";
 
   # Cross-platform Chrome Web Store extension IDs
   extensions = [
@@ -14,7 +17,7 @@ rec {
   ];
 
   externalExtensionJson = builtins.toJSON {
-    external_update_url = chromeWebStoreUpdateUrl;
+    external_update_url = extensionUpdateUrl;
   };
 
   # Chromium managed policy JSON for Linux (/etc/chromium/policies/managed/helium.json)
@@ -24,7 +27,7 @@ rec {
       name = extId;
       value = {
         installation_mode = "normal_installed";
-        update_url = chromeWebStoreUpdateUrl;
+        update_url = extensionUpdateUrl;
       };
     }) extensions);
   };
@@ -110,7 +113,10 @@ if os.path.islink(lock_path):
         if pid_str.isdigit():
             try:
                 os.kill(int(pid_str), 0)
-                print("helium: browser is running, skipping Preferences merge to avoid overwrite")
+                print(
+                    f"helium: browser is still running (PID {pid_str}; close all Helium/Gemini windows and re-run), skipping Preferences merge",
+                    file=sys.stderr,
+                )
                 sys.exit(0)
             except OSError:
                 pass
@@ -141,6 +147,7 @@ if deep_merge(current, desired) or not os.path.exists(prefs_path):
     with open(tmp_path, "w", encoding="utf-8") as f:
         json.dump(current, f, ensure_ascii=False, separators=(",", ":"))
     os.replace(tmp_path, prefs_path)
+    print(f"helium: merged declarative Preferences into {prefs_path}")
 EOF
       ${chownLine}
     '';
