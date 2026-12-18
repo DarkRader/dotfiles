@@ -5,9 +5,11 @@ let
   allExtensions = helium.extensions ++ helium.macosExtensions;
 in
 {
-  # macOS-specific Helium browser preferences (required for Vicinae/AppleScript integrations)
+  # macOS-specific Helium browser preferences (AppleScript integrations + Chromium startup policy)
   system.defaults.CustomUserPreferences."net.imput.helium" = {
     AllowJavaScriptFromAppleEvents = true;
+    RestoreOnStartup = 4;
+    RestoreOnStartupURLs = helium.startupUrls;
   };
 
   system.activationScripts.postActivation.text = ''

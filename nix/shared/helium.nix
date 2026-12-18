@@ -20,9 +20,17 @@ rec {
     external_update_url = extensionUpdateUrl;
   };
 
+  # Startup pages opened when Helium launches (Chromium policy RestoreOnStartup = 4)
+  startupUrls = [
+    "http://homepage.homenir.com/"
+  ];
+
   # Chromium managed policy JSON for Linux (/etc/chromium/policies/managed/helium.json)
-  # since Linux Chromium ignores per-user External Extensions/ directories.
+  # since Linux Chromium ignores per-user External Extensions/ directories and
+  # MAC-protects session.restore_on_startup / session.startup_urls in Default/Preferences.
   managedPolicyJson = builtins.toJSON {
+    RestoreOnStartup = 4;
+    RestoreOnStartupURLs = startupUrls;
     ExtensionSettings = builtins.listToAttrs (map (extId: {
       name = extId;
       value = {

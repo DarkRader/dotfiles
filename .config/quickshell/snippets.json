@@ -11,6 +11,16 @@
       "trigger": "!phone",
       "name": "Phone Number",
       "content": "+420776757913"
+    },
+    {
+      "trigger": "!ar",
+      "name": "!ar",
+      "content": "Artem"
+    },
+    {
+      "trigger": "!kuz",
+      "name": "!kuz",
+      "content": "Kuznetsov"
     }
   ]
 }
