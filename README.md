@@ -96,9 +96,11 @@ nix run home-manager/master -- switch --flake ~/dotfiles/nix#linux
 mise dot apply
 
 # 5. Optional host polish: enable macOS-style clamshell wake/lid rules (/etc/),
-#    xremap uinput permissions (requires one re-login), and Fedora's oo7 secret service
+#    xremap uinput permissions (requires one re-login), Helium managed extensions,
+#    and Fedora's oo7 secret service
 mise linux:clamshell
 mise linux:xremap
+mise linux:helium
 systemctl --user enable --now oo7-daemon.service
 ```
 
@@ -229,6 +231,7 @@ Tasks are configured in `mise.toml` (shared), `mise.macos.toml` (macOS), and
 | `mise nix:gc` | Clean up old generations and garbage collect Nix store |
 | `mise linux:clamshell` | Install repo-tracked clamshell `logind` and USB-wakeup `udev` rules into `/etc` |
 | `mise linux:xremap` | Install `uinput` udev/module-load rules and add user to `input` group for `xremap` |
+| `mise linux:helium` | Install declarative Helium extension policy into `/etc/chromium/policies/managed/` |
 
 ## Packages And Layout
 

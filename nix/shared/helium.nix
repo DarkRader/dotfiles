@@ -17,6 +17,18 @@ rec {
     external_update_url = chromeWebStoreUpdateUrl;
   };
 
+  # Chromium managed policy JSON for Linux (/etc/chromium/policies/managed/helium.json)
+  # since Linux Chromium ignores per-user External Extensions/ directories.
+  managedPolicyJson = builtins.toJSON {
+    ExtensionSettings = builtins.listToAttrs (map (extId: {
+      name = extId;
+      value = {
+        installation_mode = "normal_installed";
+        update_url = chromeWebStoreUpdateUrl;
+      };
+    }) extensions);
+  };
+
   # Shared start page (New Tab) wallpaper
   wallpaper = ../wallpapers/moonlit-azure.jpg;
 
@@ -31,6 +43,7 @@ rec {
       theme = {
         color_scheme2 = 2; # Dark mode
         color_variant2 = 1;
+        is_grayscale2 = false; # Ensure custom user_color2 is not overridden by grayscale
         user_color2 = -16042128; # Custom eyedropper theme color
       };
     };

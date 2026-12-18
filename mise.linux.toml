@@ -56,3 +56,9 @@ sudo modprobe uinput
 sudo udevadm trigger --name-match=uinput || true
 systemctl --user restart xremap.service || true
 """
+
+[tasks."linux:helium"]
+description = "Install declarative Helium extension policy into /etc/chromium/policies/managed (requires sudo)"
+run = """
+sudo install -Dm644 "$HOME/.config/net.imput.helium/managed-policy.json" /etc/chromium/policies/managed/helium.json
+"""
