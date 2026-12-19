@@ -1,0 +1,13 @@
+# Fedora 45 Silverblue SELinux workaround for Podman 6 rootless `pasta` networking.
+# On overlay/composefs root (`/`), pasta's self-sandbox remounts `/` and triggers:
+#   AVC avc: denied { mounton } for comm="pasta.avx2" path="/" dev="overlay"
+#   scontext=...:pasta_t:... tcontext=system_u:object_r:tmpfs_t:s0 tclass=dir
+module podman-pasta-fix 1.0;
+
+require {
+    type pasta_t;
+    type tmpfs_t;
+    class dir mounton;
+}
+
+allow pasta_t tmpfs_t:dir mounton;

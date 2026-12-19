@@ -2,7 +2,8 @@
 # Add Linux-only tools, dotfiles (e.g. Hyprland, Waybar, Vicinae overrides), and tasks here.
 
 [dotfiles]
-# Hyprland 0.57+ modular Lua configuration, Quickshell, swaylock, and xremap (Linux-only)
+# Hyprland 0.57+ modular Lua configuration, Quickshell, swaylock, xremap, and Podman (Linux-only)
+"~/.config/containers/containers.conf" = {}
 "~/.config/hypr" = {}
 "~/.config/quickshell" = {}
 "~/.config/swaylock" = {}
@@ -61,4 +62,32 @@ systemctl --user restart xremap.service || true
 description = "Install declarative Helium extension policy into /etc/chromium/policies/managed (requires sudo)"
 run = """
 sudo install -Dm644 "$HOME/.config/net.imput.helium/managed-policy.json" /etc/chromium/policies/managed/helium.json
+"""
+
+[tasks."linux:tailscale"]
+description = "Install Nix tailscaled daemon into /usr/local/bin and enable tailscaled.service (requires sudo)"
+run = """
+TS_BIN="$(dirname "$(readlink -f "$HOME/.nix-profile/bin/tailscaled")")/.tailscaled-wrapped"
+if [ ! -x "$TS_BIN" ]; then
+  echo "tailscaled not found in Nix profile; run 'mise nix:linux' first" >&2
+  exit 1
+fi
+sudo systemctl stop tailscaled.service 2>/dev/null || true
+sudo install -Dm755 "$TS_BIN" /usr/local/bin/tailscaled
+sudo restorecon -v /usr/local/bin/tailscaled 2>/dev/null || true
+sudo install -Dm644 nix/linux/host/tailscaled.service /etc/systemd/system/tailscaled.service
+sudo restorecon -v /etc/systemd/system/tailscaled.service 2>/dev/null || true
+sudo systemctl daemon-reload
+sudo systemctl enable --now tailscaled.service
+sudo "$HOME/.nix-profile/bin/tailscale" set --operator="$USER"
+"""
+
+[tasks."linux:podman"]
+description = "Install SELinux policy fix for Podman 6 pasta networking on Fedora Silverblue (requires sudo)"
+run = """
+TMP_DIR="$(mktemp -d)"
+trap 'rm -rf "$TMP_DIR"' EXIT
+checkmodule -M -m -o "$TMP_DIR/podman-pasta-fix.mod" nix/linux/host/podman-pasta-fix.te
+semodule_package -o "$TMP_DIR/podman-pasta-fix.pp" -m "$TMP_DIR/podman-pasta-fix.mod"
+sudo semodule -i "$TMP_DIR/podman-pasta-fix.pp"
 """

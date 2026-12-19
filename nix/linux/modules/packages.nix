@@ -13,5 +13,11 @@ in
 
     # Fonts (matching macOS JetBrainsMono Nerd Font setup)
     nerd-fonts.jetbrains-mono
+
+    # Mesh VPN (daemon installed via `mise linux:tailscale`)
+    tailscale
+
+    # Dev environments CLI (matches macOS devpod cask)
+    devpod
   ]);
 }

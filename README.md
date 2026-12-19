@@ -96,11 +96,13 @@ nix run home-manager/master -- switch --flake ~/dotfiles/nix#linux
 mise dot apply
 
 # 5. Optional host polish: enable macOS-style clamshell wake/lid rules (/etc/),
-#    xremap uinput permissions (requires one re-login), Helium managed extensions,
-#    and Fedora's oo7 secret service
+#    xremap uinput permissions (requires one re-login), Helium managed policy,
+#    Tailscale daemon, and Fedora's oo7 secret service
 mise linux:clamshell
 mise linux:xremap
 mise linux:helium
+mise linux:tailscale
+mise linux:podman
 systemctl --user enable --now oo7-daemon.service
 ```
 
