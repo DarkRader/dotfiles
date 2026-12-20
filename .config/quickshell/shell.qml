@@ -20,22 +20,52 @@ ShellRoot {
         if (!list || list.length === 0) return null;
         if (name) {
             for (let i = 0; i < list.length; i++) {
-                if (list[i] && list[i].name === name) return list[i];
+                if (list[i] && list[i].name === name && list[i].name !== "FALLBACK" && list[i].width > 0) return list[i];
             }
         }
         return null;
+    }
+
+    function firstValidScreen() {
+        const list = Quickshell.screens;
+        if (!list) return null;
+        for (let i = 0; i < list.length; i++) {
+            if (list[i] && list[i].name && list[i].name !== "FALLBACK" && list[i].width > 0) return list[i];
+        }
+        return list.length > 0 ? list[0] : null;
     }
 
     // Main Display (for TopBar, Notifications, OSD) — follows your chosen Main Display in DisplaysPane
     readonly property var primaryScreen: {
         return screenByName(displays.primaryMonitor)
             || screenByName(hypr.focusedMonitor)
-            || (Quickshell.screens.length > 0 ? Quickshell.screens[0] : null);
+            || firstValidScreen();
     }
 
     // Active Display (for Launcher, Calendar, Displays, Overview, etc.) — opens on whichever screen has focus
     readonly property var activeScreen: {
         return screenByName(hypr.focusedMonitor) || primaryScreen;
+    }
+
+    // Detect monitor reconnect / wake-from-sleep output list changes and remap TopBar automatically
+    readonly property string screenSignature: {
+        const list = Quickshell.screens;
+        if (!list) return "";
+        const names = [];
+        for (let i = 0; i < list.length; i++) {
+            if (list[i] && list[i].name) names.push(list[i].name + ":" + list[i].width + "x" + list[i].height);
+        }
+        return names.join(",");
+    }
+
+    property string lastScreenSignature: ""
+
+    onScreenSignatureChanged: {
+        const hadPrev = lastScreenSignature !== "";
+        lastScreenSignature = screenSignature;
+        if (hadPrev && screenSignature && root.barVisible) {
+            Qt.callLater(topBar.scheduleRemap);
+        }
     }
 
     function toggleOverlay(name) {
@@ -108,6 +138,12 @@ ShellRoot {
             if (!root.barVisible) {
                 topBar.pinnedExpanded = false;
                 topBar.hoverExpanded = false;
+            }
+        }
+        function ensureBar() {
+            hypr.refreshAll();
+            if (root.barVisible) {
+                topBar.scheduleRemap();
             }
         }
         function close() { root.closeOverlays(); }

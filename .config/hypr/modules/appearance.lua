@@ -43,6 +43,7 @@ hl.config({
 
     dwindle = {
         preserve_split = true,
+        force_split = 2, -- Always open new windows on the right / bottom (0 = follow mouse, 1 = left/top)
     },
 
     master = {

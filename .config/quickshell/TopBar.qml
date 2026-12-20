@@ -19,6 +19,8 @@ PanelWindow {
 
     property bool hoverExpanded: false
     property bool pinnedExpanded: false
+    property bool remapping: false
+    property string lastScreenName: ""
     property string focusId: "wifi"
     property bool pillDragging: false
     property bool overviewDragging: false
@@ -141,8 +143,32 @@ PanelWindow {
         else if (focusId === "next") bar.sys.mediaNext();
     }
 
-    // Show even when the compact bar is hidden (Super+Ctrl+Shift+F) or in fullscreen if pinned via Super+D
-    visible: pinnedExpanded || (shell.barVisible && (!hypr.isFullscreen || expanded || shell.activeOverlay !== ""))
+    // Re-create the Wayland layer surface after sleep/lock/output-removal cycles
+    // (when Qt Wayland briefly falls back to a placeholder screen, the old layer surface closes).
+    Timer {
+        id: remapTimer
+        interval: 150
+        onTriggered: bar.remapping = false
+    }
+
+    function scheduleRemap() {
+        if (!shell.barVisible && !pinnedExpanded) return;
+        remapping = true;
+        remapTimer.restart();
+    }
+
+    onScreenChanged: {
+        const nextName = (screen && screen.name && screen.name !== "FALLBACK") ? screen.name : "";
+        if (!nextName) return;
+        const changed = lastScreenName !== "" && lastScreenName !== nextName;
+        lastScreenName = nextName;
+        if (changed) {
+            Qt.callLater(scheduleRemap);
+        }
+    }
+
+    // Show whenever barVisible is on (hide only when user toggles Super+Ctrl+Shift+F or in fullscreen)
+    visible: !remapping && (pinnedExpanded || (shell.barVisible && (!hypr.isFullscreen || expanded || shell.activeOverlay !== "")))
 
     anchors {
         top: true
