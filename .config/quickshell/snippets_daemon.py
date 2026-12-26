@@ -174,7 +174,7 @@ class HyprTracker:
             return True
         return "english" in low or low == "us" or low.startswith("us ")
 
-    def _init_layout(self):
+    def refresh_layout(self) -> bool:
         try:
             out = subprocess.check_output(["hyprctl", "devices", "-j"], timeout=2, text=True)
             devs = json.loads(out)
@@ -183,9 +183,13 @@ class HyprTracker:
                     keymap = kb.get("active_keymap", "")
                     if keymap:
                         self.is_english = self._layout_is_english(keymap)
-                        break
+                        return self.is_english
         except Exception:
             self.is_english = True
+        return self.is_english
+
+    def _init_layout(self):
+        self.refresh_layout()
 
     def _watch_socket(self):
         sig = os.environ.get("HYPRLAND_INSTANCE_SIGNATURE")
@@ -209,7 +213,9 @@ class HyprTracker:
                             if text.startswith("activelayout>>"):
                                 parts = text[len("activelayout>>"):].split(",", 1)
                                 if len(parts) == 2:
-                                    self.is_english = self._layout_is_english(parts[1])
+                                    kb_name = parts[0].lower()
+                                    if "xremap" in kb_name or "at-translated" in kb_name or "mx-keys" in kb_name:
+                                        self.is_english = self._layout_is_english(parts[1])
                             elif text.startswith("activewindow>>") or text.startswith("workspace>>"):
                                 self._on_window_change()
             except Exception:
@@ -249,24 +255,27 @@ def find_keyboard_devices() -> list[evdev.InputDevice]:
     return other_kbs
 
 
-def expand_text(trigger_len: int, replacement: str):
-    """Erase `trigger_len` chars and type `replacement` via Wayland virtual keyboard."""
+def expand_text(trigger: str, replacement: str):
+    """Erase `len(trigger)` chars and type `replacement` via Wayland virtual keyboard."""
     # Small pause so the final trigger key release settles in the focused app
     time.sleep(0.03)
     lines = replacement.split("\n")
     first_cmd = [WTYPE_BIN, "-d", "2"]
-    for _ in range(trigger_len):
+    for _ in range(len(trigger)):
         first_cmd.extend(["-k", "BackSpace"])
     if lines[0]:
         first_cmd.extend(["--", lines[0]])
     try:
-        subprocess.run(first_cmd, check=False, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=5)
+        res = subprocess.run(first_cmd, check=False, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True, timeout=5)
+        if res.returncode != 0:
+            print(f"snippets: wtype exited {res.returncode} for {trigger}: {res.stderr.strip()}", file=sys.stderr, flush=True)
+            return
         for line in lines[1:]:
             subprocess.run([WTYPE_BIN, "-k", "Return"], check=False, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=5)
             if line:
                 subprocess.run([WTYPE_BIN, "-d", "2", "--", line], check=False, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=5)
     except Exception as exc:
-        print(f"snippets: wtype failed: {exc}", file=sys.stderr, flush=True)
+        print(f"snippets: wtype failed for {trigger}: {exc}", file=sys.stderr, flush=True)
 
 
 def main():
@@ -373,10 +382,17 @@ def main():
                 if val not in (1, 2):
                     continue
 
-                # Ignore while any Ctrl/Alt/Super modifier is held
+                # Reconcile tracked modifiers against kernel state so xremap window-switch
+                # remaps (e.g. Super_L down as Ctrl_L, up as Super_L) can never leave held_mods stuck.
                 if held_mods:
-                    clear_buffer()
-                    continue
+                    try:
+                        live = set(dev.active_keys())
+                        held_mods.intersection_update(live)
+                    except OSError:
+                        held_mods.clear()
+                    if held_mods:
+                        clear_buffer()
+                        continue
 
                 now = time.monotonic()
                 if now < suppress_until:
@@ -412,9 +428,6 @@ def main():
                         del typed_buf[:-128]
                     snapshot = "".join(typed_buf)
 
-                if not hypr.is_english:
-                    continue
-
                 store.reload_if_changed()
                 if not store.enabled or not store.snippets or PAUSE_MARKER.exists():
                     continue
@@ -428,10 +441,24 @@ def main():
                             break
 
                 if matched:
+                    # Only verify layout when a trigger actually matches; re-query hyprctl if
+                    # cached state says non-English so a stale socket event can never block expansion.
+                    if not hypr.is_english and not hypr.refresh_layout():
+                        continue
                     trigger, content = matched
                     clear_buffer()
                     suppress_until = time.monotonic() + 0.15
-                    expand_text(len(trigger), content)
+                    expand_text(trigger, content)
+
+            # Reconcile held modifiers/shifts with kernel key state after processing batch
+            if held_mods or held_shifts:
+                try:
+                    live = set(dev.active_keys())
+                    held_mods.intersection_update(live)
+                    held_shifts.intersection_update(live)
+                except OSError:
+                    held_mods.clear()
+                    held_shifts.clear()
 
 
 if __name__ == "__main__":
