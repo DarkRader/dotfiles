@@ -2,6 +2,9 @@
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import "./components"
+import "./state"
+import "./panes"
 
 ShellRoot {
     id: root

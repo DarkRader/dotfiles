@@ -8,6 +8,7 @@
 import QtQuick
 import Quickshell
 import Quickshell.Wayland
+import "../components"
 
 PanelWindow {
     id: overview

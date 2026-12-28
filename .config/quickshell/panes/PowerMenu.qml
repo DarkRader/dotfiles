@@ -1,23 +1,17 @@
-// Frosted-glass Power & Session Menu (Super+M).
+// Frosted-glass Power & Session Menu (Super+Shift+M).
 import QtQuick
 import Quickshell
-import Quickshell.Wayland
+import "../components"
 
-PanelWindow {
+OverlayWindow {
     id: power
 
-    required property var shell
-    required property var theme
-
-    screen: shell.activeScreen
-    visible: shell.activeOverlay === "power"
-
-    anchors { top: true; bottom: true; left: true; right: true }
-
-    color: "transparent"
-    WlrLayershell.namespace: "darkrader-power"
-    WlrLayershell.layer: WlrLayer.Overlay
-    WlrLayershell.keyboardFocus: visible ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
+    overlayName: "power"
+    cardWidth: buttonsRow.implicitWidth + 44
+    cardHeight: 128
+    centerVertically: true
+    draggable: false
+    backdropColor: theme.backdropStrong
 
     property int selectedIndex: 0
 
@@ -43,15 +37,6 @@ PanelWindow {
         shell.runCommand(act.cmd);
     }
 
-    Rectangle {
-        anchors.fill: parent
-        color: power.theme.backdropStrong
-        MouseArea {
-            anchors.fill: parent
-            onClicked: power.shell.closeOverlays()
-        }
-    }
-
     Item {
         id: keyScope
         anchors.fill: parent
@@ -74,19 +59,10 @@ PanelWindow {
         }
     }
 
-    GlassCard {
-        theme: power.theme
-        highlighted: true
+    Row {
+        id: buttonsRow
         anchors.centerIn: parent
-        width: buttonsRow.implicitWidth + 44
-        height: 128
-
-        MouseArea { anchors.fill: parent }
-
-        Row {
-            id: buttonsRow
-            anchors.centerIn: parent
-            spacing: 14
+        spacing: 14
 
             Repeater {
                 model: power.actions
@@ -141,5 +117,4 @@ PanelWindow {
                 }
             }
         }
-    }
 }

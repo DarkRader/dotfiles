@@ -7,7 +7,7 @@ import Quickshell.Io
 QtObject {
     id: disp
 
-    readonly property string scriptPath: (Quickshell.env("HOME") || "") + "/.config/quickshell/displays.py"
+    readonly property string scriptPath: (Quickshell.env("HOME") || "") + "/.config/quickshell/scripts/displays.py"
 
     property bool loading: false
     property bool applying: false

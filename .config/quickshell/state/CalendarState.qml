@@ -8,7 +8,7 @@ import Quickshell.Io
 QtObject {
     id: cal
 
-    readonly property string scriptPath: (Quickshell.env("HOME") || "") + "/.config/quickshell/gcal.py"
+    readonly property string scriptPath: (Quickshell.env("HOME") || "") + "/.config/quickshell/scripts/gcal.py"
 
     property bool loading: false
     property bool loaded: false

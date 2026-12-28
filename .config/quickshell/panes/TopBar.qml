@@ -4,6 +4,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Wayland
 import Quickshell.Services.SystemTray
+import "../components"
 
 PanelWindow {
     id: bar

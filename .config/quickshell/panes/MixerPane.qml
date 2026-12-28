@@ -1,59 +1,32 @@
-// Frosted-glass Audio Mixer & Output Device Switcher (click Sound button in Control Center).
+// Frosted-glass Audio Mixer & Output Device Switcher (Super+Shift+A or Control Center Sound button).
 import QtQuick
 import Quickshell
-import Quickshell.Wayland
+import "../components"
 
-PanelWindow {
+OverlayWindow {
     id: mixerWin
 
-    required property var shell
-    required property var theme
     required property var sys
 
-    screen: shell.activeScreen
-    visible: shell.activeOverlay === "mixer"
-
-    anchors { top: true; bottom: true; left: true; right: true }
-
-    color: "transparent"
-    WlrLayershell.namespace: "darkrader-mixer"
-    WlrLayershell.layer: WlrLayer.Overlay
-    WlrLayershell.keyboardFocus: visible ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
+    overlayName: "mixer"
+    cardWidth: 440
+    cardHeight: mixerCol.implicitHeight + 36
 
     property int selectedIndex: 0
-    property bool dragged: false
-    property bool dragActive: false
-    property real cardX: 0
-    property real cardY: 76
-    property real dragGrabX: 0
-    property real dragGrabY: 0
 
     readonly property int micRowIndex: sys.micReady ? 1 : -1
     readonly property int outputStartIndex: sys.micReady ? 2 : 1
     readonly property int totalRows: outputStartIndex + sys.audioOutputs.length
 
-    Region { id: cardMask; item: mixerCard }
-    Region { id: fullMask; item: mixerWin.contentItem }
-    mask: Region { regions: !mixerWin.visible ? [] : (mixerWin.dragged && !mixerWin.dragActive) ? [cardMask] : [fullMask] }
-
     onVisibleChanged: {
         if (visible) {
             selectedIndex = 0;
-            dragged = false;
-            dragActive = false;
             keyScope.forceActiveFocus();
         }
     }
 
     onTotalRowsChanged: {
         if (selectedIndex >= totalRows) selectedIndex = Math.max(0, totalRows - 1);
-    }
-
-    function nudgeCard(dx, dy) {
-        if (!dragged) { cardX = mixerCard.x; cardY = mixerCard.y; }
-        dragged = true;
-        cardX = Math.max(12, Math.min(mixerWin.width - mixerCard.width - 12, cardX + dx));
-        cardY = Math.max(12, Math.min(mixerWin.height - mixerCard.height - 12, cardY + dy));
     }
 
     function stepRow(delta) {
@@ -80,16 +53,6 @@ PanelWindow {
         }
     }
 
-    Rectangle {
-        anchors.fill: parent
-        visible: !mixerWin.dragged
-        color: mixerWin.theme.backdrop
-        MouseArea {
-            anchors.fill: parent
-            onClicked: mixerWin.shell.closeOverlays()
-        }
-    }
-
     Item {
         id: keyScope
         anchors.fill: parent
@@ -98,16 +61,8 @@ PanelWindow {
         Keys.onReturnPressed: mixerWin.activateRow()
         Keys.onEnterPressed: mixerWin.activateRow()
         Keys.onPressed: event => {
-            const alt = !!(event.modifiers & Qt.AltModifier);
+            if (mixerWin.handleNudgeKey(event)) return;
             const shift = !!(event.modifiers & Qt.ShiftModifier);
-            if (alt) {
-                const moveStep = shift ? 16 : 48;
-                if (event.key === Qt.Key_Left || event.key === Qt.Key_H) { mixerWin.nudgeCard(-moveStep, 0); event.accepted = true; return; }
-                if (event.key === Qt.Key_Right || event.key === Qt.Key_L) { mixerWin.nudgeCard(moveStep, 0); event.accepted = true; return; }
-                if (event.key === Qt.Key_Up || event.key === Qt.Key_K) { mixerWin.nudgeCard(0, -moveStep); event.accepted = true; return; }
-                if (event.key === Qt.Key_Down || event.key === Qt.Key_J) { mixerWin.nudgeCard(0, moveStep); event.accepted = true; return; }
-                if (event.key === Qt.Key_0) { mixerWin.dragged = false; mixerWin.dragActive = false; event.accepted = true; return; }
-            }
             const volStep = shift ? 0.02 : 0.05;
             if (event.key === Qt.Key_Down || event.key === Qt.Key_J || event.key === Qt.Key_Tab) { mixerWin.stepRow(1); event.accepted = true; }
             else if (event.key === Qt.Key_Up || event.key === Qt.Key_K || event.key === Qt.Key_Backtab) { mixerWin.stepRow(-1); event.accepted = true; }
@@ -122,43 +77,13 @@ PanelWindow {
         }
     }
 
-    GlassCard {
-        id: mixerCard
-        theme: mixerWin.theme
-        highlighted: true
-        width: 440
-        height: mixerCol.implicitHeight + 36
-        x: mixerWin.dragged ? mixerWin.cardX : Math.round((parent.width - width) / 2)
-        y: mixerWin.dragged ? mixerWin.cardY : 76
-
-        MouseArea {
-            anchors.fill: parent
-            cursorShape: mixerWin.dragActive ? Qt.ClosedHandCursor : Qt.ArrowCursor
-            onPressed: mouse => {
-                const pt = mapToItem(mixerWin.contentItem, mouse.x, mouse.y);
-                if (!mixerWin.dragged) { mixerWin.cardX = mixerCard.x; mixerWin.cardY = mixerCard.y; }
-                mixerWin.dragGrabX = pt.x - mixerCard.x;
-                mixerWin.dragGrabY = pt.y - mixerCard.y;
-                mixerWin.dragActive = true;
-            }
-            onPositionChanged: mouse => {
-                if (!pressed) return;
-                const pt = mapToItem(mixerWin.contentItem, mouse.x, mouse.y);
-                mixerWin.dragged = true;
-                mixerWin.cardX = Math.max(12, Math.min(mixerWin.width - mixerCard.width - 12, pt.x - mixerWin.dragGrabX));
-                mixerWin.cardY = Math.max(12, Math.min(mixerWin.height - mixerCard.height - 12, pt.y - mixerWin.dragGrabY));
-            }
-            onReleased: mixerWin.dragActive = false
-            onDoubleClicked: { mixerWin.dragged = false; mixerWin.dragActive = false; }
-        }
-
-        Column {
-            id: mixerCol
-            anchors.left: parent.left
-            anchors.right: parent.right
-            anchors.top: parent.top
-            anchors.margins: 18
-            spacing: 14
+    Column {
+        id: mixerCol
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.top: parent.top
+        anchors.margins: 18
+        spacing: 14
 
             // Header
             Row {
@@ -391,5 +316,4 @@ PanelWindow {
                 }
             }
         }
-    }
 }

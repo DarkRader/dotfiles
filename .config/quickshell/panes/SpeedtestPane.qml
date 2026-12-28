@@ -3,23 +3,14 @@
 import QtQuick
 import Quickshell
 import Quickshell.Io
-import Quickshell.Wayland
+import "../components"
 
-PanelWindow {
+OverlayWindow {
     id: speedWin
 
-    required property var shell
-    required property var theme
-
-    screen: shell.activeScreen
-    visible: shell.activeOverlay === "speedtest"
-
-    anchors { top: true; bottom: true; left: true; right: true }
-
-    color: "transparent"
-    WlrLayershell.namespace: "darkrader-speedtest"
-    WlrLayershell.layer: WlrLayer.Overlay
-    WlrLayershell.keyboardFocus: visible ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
+    overlayName: "speedtest"
+    cardWidth: 520
+    cardHeight: speedCol.implicitHeight + 36
 
     property string phase: "idle"   // "idle", "starting", "ping", "download", "upload", "done", "error"
     property real progress: 0       // 0.0 .. 1.0 overall progress
@@ -31,18 +22,7 @@ PanelWindow {
     property string serverName: ""
     property string errorText: ""
 
-    property bool dragged: false
-    property bool dragActive: false
-    property real cardX: 0
-    property real cardY: 76
-    property real dragGrabX: 0
-    property real dragGrabY: 0
-
     readonly property bool running: testProc.running
-
-    Region { id: cardMask; item: speedCard }
-    Region { id: fullMask; item: speedWin.contentItem }
-    mask: Region { regions: !speedWin.visible ? [] : (speedWin.dragged && !speedWin.dragActive) ? [cardMask] : [fullMask] }
 
     function formatMbps(bytesPerSec) {
         const val = (Number(bytesPerSec) * 8) / 1000000;
@@ -120,8 +100,6 @@ PanelWindow {
 
     onVisibleChanged: {
         if (visible) {
-            dragged = false;
-            dragActive = false;
             keyScope.forceActiveFocus();
             if (phase === "idle" || phase === "error") startTest();
         }
@@ -152,23 +130,6 @@ PanelWindow {
         }
     }
 
-    Rectangle {
-        anchors.fill: parent
-        visible: !speedWin.dragged
-        color: speedWin.theme.backdrop
-        MouseArea {
-            anchors.fill: parent
-            onClicked: speedWin.shell.closeOverlays()
-        }
-    }
-
-    function nudgeCard(dx, dy) {
-        if (!dragged) { cardX = speedCard.x; cardY = speedCard.y; }
-        dragged = true;
-        cardX = Math.max(12, Math.min(speedWin.width - speedCard.width - 12, cardX + dx));
-        cardY = Math.max(12, Math.min(speedWin.height - speedCard.height - 12, cardY + dy));
-    }
-
     Item {
         id: keyScope
         anchors.fill: parent
@@ -177,16 +138,7 @@ PanelWindow {
         Keys.onReturnPressed: speedWin.running ? speedWin.stopTest() : speedWin.startTest()
         Keys.onEnterPressed: speedWin.running ? speedWin.stopTest() : speedWin.startTest()
         Keys.onPressed: event => {
-            const alt = !!(event.modifiers & Qt.AltModifier);
-            const shift = !!(event.modifiers & Qt.ShiftModifier);
-            if (alt) {
-                const moveStep = shift ? 16 : 48;
-                if (event.key === Qt.Key_Left || event.key === Qt.Key_H) { speedWin.nudgeCard(-moveStep, 0); event.accepted = true; return; }
-                if (event.key === Qt.Key_Right || event.key === Qt.Key_L) { speedWin.nudgeCard(moveStep, 0); event.accepted = true; return; }
-                if (event.key === Qt.Key_Up || event.key === Qt.Key_K) { speedWin.nudgeCard(0, -moveStep); event.accepted = true; return; }
-                if (event.key === Qt.Key_Down || event.key === Qt.Key_J) { speedWin.nudgeCard(0, moveStep); event.accepted = true; return; }
-                if (event.key === Qt.Key_0) { speedWin.dragged = false; speedWin.dragActive = false; event.accepted = true; return; }
-            }
+            if (speedWin.handleNudgeKey(event)) return;
             if (event.key === Qt.Key_R && !speedWin.running) {
                 speedWin.startTest();
                 event.accepted = true;
@@ -201,44 +153,13 @@ PanelWindow {
         }
     }
 
-    GlassCard {
-        id: speedCard
-        theme: speedWin.theme
-        highlighted: true
-        width: 520
-        height: speedCol.implicitHeight + 36
-        x: speedWin.dragged ? speedWin.cardX : Math.round((parent.width - width) / 2)
-        y: speedWin.dragged ? speedWin.cardY : 76
-
-        // Drag anywhere on card edges/background to reposition & pin
-        MouseArea {
-            anchors.fill: parent
-            cursorShape: speedWin.dragActive ? Qt.ClosedHandCursor : Qt.ArrowCursor
-            onPressed: mouse => {
-                const pt = mapToItem(speedWin.contentItem, mouse.x, mouse.y);
-                if (!speedWin.dragged) { speedWin.cardX = speedCard.x; speedWin.cardY = speedCard.y; }
-                speedWin.dragGrabX = pt.x - speedCard.x;
-                speedWin.dragGrabY = pt.y - speedCard.y;
-                speedWin.dragActive = true;
-            }
-            onPositionChanged: mouse => {
-                if (!pressed) return;
-                const pt = mapToItem(speedWin.contentItem, mouse.x, mouse.y);
-                speedWin.dragged = true;
-                speedWin.cardX = Math.max(12, Math.min(speedWin.width - speedCard.width - 12, pt.x - speedWin.dragGrabX));
-                speedWin.cardY = Math.max(12, Math.min(speedWin.height - speedCard.height - 12, pt.y - speedWin.dragGrabY));
-            }
-            onReleased: speedWin.dragActive = false
-            onDoubleClicked: { speedWin.dragged = false; speedWin.dragActive = false; }
-        }
-
-        Column {
-            id: speedCol
-            anchors.left: parent.left
-            anchors.right: parent.right
-            anchors.top: parent.top
-            anchors.margins: 18
-            spacing: 14
+    Column {
+        id: speedCol
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.top: parent.top
+        anchors.margins: 18
+        spacing: 14
 
             // Draggable Header
             Item {
@@ -506,5 +427,4 @@ PanelWindow {
                     : [speedWin.ispName, speedWin.serverName].filter(Boolean).join("  ·  ")
             }
         }
-    }
 }

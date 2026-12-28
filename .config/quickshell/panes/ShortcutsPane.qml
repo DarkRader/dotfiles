@@ -4,41 +4,24 @@
 import QtQuick
 import Quickshell
 import Quickshell.Io
-import Quickshell.Wayland
+import "../components"
 
-PanelWindow {
+OverlayWindow {
     id: sheetWin
 
-    required property var shell
-    required property var theme
-
-    screen: shell.activeScreen
-    visible: shell.activeOverlay === "shortcuts"
-
-    anchors { top: true; bottom: true; left: true; right: true }
-
-    color: "transparent"
-    WlrLayershell.namespace: "darkrader-shortcuts"
-    WlrLayershell.layer: WlrLayer.Overlay
-    WlrLayershell.keyboardFocus: visible ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
+    overlayName: "shortcuts"
+    cardWidth: Math.min(780, width - 48)
+    cardHeight: Math.min(580, height - 96)
+    defaultY: 60
+    backdropColor: theme.backdropStrong
 
     property var allBindings: []
     property string query: ""
     property string selectedCategory: "All"
     property int selectedIndex: 0
     property bool searchMode: false
-    property bool dragged: false
-    property bool dragActive: false
-    property real cardX: 0
-    property real cardY: 60
-    property real dragGrabX: 0
-    property real dragGrabY: 0
 
     readonly property var categoryOrder: ["All", "Shell", "Windows", "Workspaces", "Media", "Capture", "Apps", "Other"]
-
-    Region { id: cardMask; item: sheetCard }
-    Region { id: fullMask; item: sheetWin.contentItem }
-    mask: Region { regions: !sheetWin.visible ? [] : (sheetWin.dragged && !sheetWin.dragActive) ? [cardMask] : [fullMask] }
 
     onVisibleChanged: {
         if (visible) {
@@ -46,8 +29,6 @@ PanelWindow {
             selectedCategory = "All";
             selectedIndex = 0;
             searchMode = false;
-            dragged = false;
-            dragActive = false;
             bindsProc.running = true;
             sheetKeyScope.forceActiveFocus();
         }
@@ -57,13 +38,6 @@ PanelWindow {
         if (selectedIndex >= filteredBindings.length) {
             selectedIndex = Math.max(0, filteredBindings.length - 1);
         }
-    }
-
-    function nudgeCard(dx, dy) {
-        if (!dragged) { cardX = sheetCard.x; cardY = sheetCard.y; }
-        dragged = true;
-        cardX = Math.max(12, Math.min(sheetWin.width - sheetCard.width - 12, cardX + dx));
-        cardY = Math.max(12, Math.min(sheetWin.height - sheetCard.height - 12, cardY + dy));
     }
 
     function stepRow(delta) {
@@ -248,16 +222,6 @@ PanelWindow {
         }
     }
 
-    Rectangle {
-        anchors.fill: parent
-        visible: !sheetWin.dragged
-        color: sheetWin.theme.backdropStrong
-        MouseArea {
-            anchors.fill: parent
-            onClicked: sheetWin.shell.closeOverlays()
-        }
-    }
-
     Item {
         id: sheetKeyScope
         anchors.fill: parent
@@ -265,17 +229,9 @@ PanelWindow {
 
         Keys.onEscapePressed: sheetWin.shell.closeOverlays()
         Keys.onPressed: event => {
-            const alt = !!(event.modifiers & Qt.AltModifier);
+            if (sheetWin.handleNudgeKey(event)) return;
             const ctrl = !!(event.modifiers & (Qt.ControlModifier | Qt.MetaModifier));
             const shift = !!(event.modifiers & Qt.ShiftModifier);
-            if (alt) {
-                const moveStep = shift ? 16 : 48;
-                if (event.key === Qt.Key_Left || event.key === Qt.Key_H) { sheetWin.nudgeCard(-moveStep, 0); event.accepted = true; return; }
-                if (event.key === Qt.Key_Right || event.key === Qt.Key_L) { sheetWin.nudgeCard(moveStep, 0); event.accepted = true; return; }
-                if (event.key === Qt.Key_Up || event.key === Qt.Key_K) { sheetWin.nudgeCard(0, -moveStep); event.accepted = true; return; }
-                if (event.key === Qt.Key_Down || event.key === Qt.Key_J) { sheetWin.nudgeCard(0, moveStep); event.accepted = true; return; }
-                if (event.key === Qt.Key_0) { sheetWin.dragged = false; sheetWin.dragActive = false; event.accepted = true; return; }
-            }
             if (ctrl && event.key === Qt.Key_D) { sheetWin.stepRow(8); event.accepted = true; }
             else if (ctrl && event.key === Qt.Key_U) { sheetWin.stepRow(-8); event.accepted = true; }
             else if (event.key === Qt.Key_Down || event.key === Qt.Key_J) { sheetWin.stepRow(1); event.accepted = true; }
@@ -291,40 +247,10 @@ PanelWindow {
         }
     }
 
-    GlassCard {
-        id: sheetCard
-        theme: sheetWin.theme
-        highlighted: true
-        width: Math.min(780, parent.width - 48)
-        height: Math.min(580, parent.height - 96)
-        x: sheetWin.dragged ? sheetWin.cardX : Math.round((parent.width - width) / 2)
-        y: sheetWin.dragged ? sheetWin.cardY : 60
-
-        MouseArea {
-            anchors.fill: parent
-            cursorShape: sheetWin.dragActive ? Qt.ClosedHandCursor : Qt.ArrowCursor
-            onPressed: mouse => {
-                const pt = mapToItem(sheetWin.contentItem, mouse.x, mouse.y);
-                if (!sheetWin.dragged) { sheetWin.cardX = sheetCard.x; sheetWin.cardY = sheetCard.y; }
-                sheetWin.dragGrabX = pt.x - sheetCard.x;
-                sheetWin.dragGrabY = pt.y - sheetCard.y;
-                sheetWin.dragActive = true;
-            }
-            onPositionChanged: mouse => {
-                if (!pressed) return;
-                const pt = mapToItem(sheetWin.contentItem, mouse.x, mouse.y);
-                sheetWin.dragged = true;
-                sheetWin.cardX = Math.max(12, Math.min(sheetWin.width - sheetCard.width - 12, pt.x - sheetWin.dragGrabX));
-                sheetWin.cardY = Math.max(12, Math.min(sheetWin.height - sheetCard.height - 12, pt.y - sheetWin.dragGrabY));
-            }
-            onReleased: sheetWin.dragActive = false
-            onDoubleClicked: { sheetWin.dragged = false; sheetWin.dragActive = false; }
-        }
-
-        Column {
-            anchors.fill: parent
-            anchors.margins: 20
-            spacing: 12
+    Column {
+        anchors.fill: parent
+        anchors.margins: 20
+        spacing: 12
 
             // Header
             Item {
@@ -599,5 +525,4 @@ PanelWindow {
                 }
             }
         }
-    }
 }

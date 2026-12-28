@@ -2,41 +2,23 @@
 // Manages auto-expanding triggers (e.g. !gmail -> email) backed by SnippetsState + snippets_daemon.py.
 import QtQuick
 import Quickshell
-import Quickshell.Wayland
+import "../components"
 
-PanelWindow {
+OverlayWindow {
     id: snipWin
 
-    required property var shell
-    required property var theme
     required property var snippetsState
 
-    screen: shell.activeScreen
-    visible: shell.activeOverlay === "snippets"
-
-    anchors { top: true; bottom: true; left: true; right: true }
-
-    color: "transparent"
-    WlrLayershell.namespace: "darkrader-snippets"
-    WlrLayershell.layer: WlrLayer.Overlay
-    WlrLayershell.keyboardFocus: visible ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
+    overlayName: "snippets"
+    cardWidth: Math.min(620, width - 48)
+    cardHeight: 500
+    defaultY: 72
 
     property string query: ""
     property int selectedIndex: 0
     property bool editMode: false
     property string editingOldTrigger: ""
     property string formError: ""
-
-    property bool dragged: false
-    property bool dragActive: false
-    property real cardX: 0
-    property real cardY: 72
-    property real dragGrabX: 0
-    property real dragGrabY: 0
-
-    Region { id: cardMask; item: snipCard }
-    Region { id: fullMask; item: snipWin.contentItem }
-    mask: Region { regions: !snipWin.visible ? [] : (snipWin.dragged && !snipWin.dragActive) ? [cardMask] : [fullMask] }
 
     onVisibleChanged: {
         if (visible) {
@@ -46,8 +28,6 @@ PanelWindow {
             editMode = false;
             editingOldTrigger = "";
             formError = "";
-            dragged = false;
-            dragActive = false;
             searchInput.forceActiveFocus();
         }
     }
@@ -65,13 +45,6 @@ PanelWindow {
 
     onFilteredChanged: {
         if (selectedIndex >= filtered.length) selectedIndex = Math.max(0, filtered.length - 1);
-    }
-
-    function nudgeCard(dx, dy) {
-        if (!dragged) { cardX = snipCard.x; cardY = snipCard.y; }
-        dragged = true;
-        cardX = Math.max(12, Math.min(snipWin.width - snipCard.width - 12, cardX + dx));
-        cardY = Math.max(12, Math.min(snipWin.height - snipCard.height - 12, cardY + dy));
     }
 
     function openCreateForm() {
@@ -149,50 +122,10 @@ PanelWindow {
         snippetsState.deleteSnippet(item.trigger);
     }
 
-    Rectangle {
+    Column {
         anchors.fill: parent
-        visible: !snipWin.dragged
-        color: snipWin.theme.backdrop
-        MouseArea {
-            anchors.fill: parent
-            onClicked: snipWin.shell.closeOverlays()
-        }
-    }
-
-    GlassCard {
-        id: snipCard
-        theme: snipWin.theme
-        highlighted: true
-        width: Math.min(620, parent.width - 48)
-        height: 500
-        x: snipWin.dragged ? snipWin.cardX : Math.round((parent.width - width) / 2)
-        y: snipWin.dragged ? snipWin.cardY : 72
-
-        MouseArea {
-            anchors.fill: parent
-            cursorShape: snipWin.dragActive ? Qt.ClosedHandCursor : Qt.ArrowCursor
-            onPressed: mouse => {
-                const pt = mapToItem(snipWin.contentItem, mouse.x, mouse.y);
-                if (!snipWin.dragged) { snipWin.cardX = snipCard.x; snipWin.cardY = snipCard.y; }
-                snipWin.dragGrabX = pt.x - snipCard.x;
-                snipWin.dragGrabY = pt.y - snipCard.y;
-                snipWin.dragActive = true;
-            }
-            onPositionChanged: mouse => {
-                if (!pressed) return;
-                const pt = mapToItem(snipWin.contentItem, mouse.x, mouse.y);
-                snipWin.dragged = true;
-                snipWin.cardX = Math.max(12, Math.min(snipWin.width - snipCard.width - 12, pt.x - snipWin.dragGrabX));
-                snipWin.cardY = Math.max(12, Math.min(snipWin.height - snipCard.height - 12, pt.y - snipWin.dragGrabY));
-            }
-            onReleased: snipWin.dragActive = false
-            onDoubleClicked: { snipWin.dragged = false; snipWin.dragActive = false; }
-        }
-
-        Column {
-            anchors.fill: parent
-            anchors.margins: 18
-            spacing: 12
+        anchors.margins: 18
+        spacing: 12
 
             // Header
             Item {
@@ -815,5 +748,4 @@ PanelWindow {
                 }
             }
         }
-    }
 }

@@ -2,7 +2,7 @@
 let
   wallpaper = ../../wallpapers/moonlit-azure.jpg;
   quickshellEntry = "${homeDirectory}/.config/quickshell/shell.qml";
-  snippetsDaemon = "${homeDirectory}/.config/quickshell/snippets_daemon.py";
+  snippetsDaemon = "${homeDirectory}/.config/quickshell/scripts/snippets_daemon.py";
   snippetsPython = pkgs.python3.withPackages (ps: [ ps.evdev ]);
 in
 {

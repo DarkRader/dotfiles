@@ -3,44 +3,23 @@
 import QtQuick
 import Quickshell
 import Quickshell.Io
-import Quickshell.Wayland
+import "../components"
 
-PanelWindow {
+OverlayWindow {
     id: clipWin
 
-    required property var shell
-    required property var theme
-
-    screen: shell.activeScreen
-    visible: shell.activeOverlay === "clipboard"
-
-    anchors { top: true; bottom: true; left: true; right: true }
-
-    color: "transparent"
-    WlrLayershell.namespace: "darkrader-clipboard"
-    WlrLayershell.layer: WlrLayer.Overlay
-    WlrLayershell.keyboardFocus: visible ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
+    overlayName: "clipboard"
+    cardWidth: Math.min(580, width - 48)
+    cardHeight: 480
 
     property var entries: []
     property string query: ""
     property int selectedIndex: 0
-    property bool dragged: false
-    property bool dragActive: false
-    property real cardX: 0
-    property real cardY: 76
-    property real dragGrabX: 0
-    property real dragGrabY: 0
-
-    Region { id: cardMask; item: clipCard }
-    Region { id: fullMask; item: clipWin.contentItem }
-    mask: Region { regions: !clipWin.visible ? [] : (clipWin.dragged && !clipWin.dragActive) ? [cardMask] : [fullMask] }
 
     onVisibleChanged: {
         if (visible) {
             query = "";
             selectedIndex = 0;
-            dragged = false;
-            dragActive = false;
             listProc.running = true;
             filterInput.forceActiveFocus();
         }
@@ -54,13 +33,6 @@ PanelWindow {
 
     onFilteredChanged: {
         if (selectedIndex >= filtered.length) selectedIndex = Math.max(0, filtered.length - 1);
-    }
-
-    function nudgeCard(dx, dy) {
-        if (!dragged) { cardX = clipCard.x; cardY = clipCard.y; }
-        dragged = true;
-        cardX = Math.max(12, Math.min(clipWin.width - clipCard.width - 12, cardX + dx));
-        cardY = Math.max(12, Math.min(clipWin.height - clipCard.height - 12, cardY + dy));
     }
 
     function selectEntry(entry) {
@@ -87,78 +59,15 @@ PanelWindow {
         }
     }
 
-    Rectangle {
+    Column {
         anchors.fill: parent
-        visible: !clipWin.dragged
-        color: clipWin.theme.backdrop
-        MouseArea {
-            anchors.fill: parent
-            onClicked: clipWin.shell.closeOverlays()
-        }
-    }
+        anchors.margins: 18
+        spacing: 12
 
-    GlassCard {
-        id: clipCard
-        theme: clipWin.theme
-        highlighted: true
-        width: Math.min(580, parent.width - 48)
-        height: 480
-        x: clipWin.dragged ? clipWin.cardX : Math.round((parent.width - width) / 2)
-        y: clipWin.dragged ? clipWin.cardY : 76
-
-        // Drag anywhere on the card edges/background to move & pin across the whole monitor
-        MouseArea {
-            anchors.fill: parent
-            cursorShape: clipWin.dragActive ? Qt.ClosedHandCursor : Qt.ArrowCursor
-            onPressed: mouse => {
-                const pt = mapToItem(clipWin.contentItem, mouse.x, mouse.y);
-                if (!clipWin.dragged) { clipWin.cardX = clipCard.x; clipWin.cardY = clipCard.y; }
-                clipWin.dragGrabX = pt.x - clipCard.x;
-                clipWin.dragGrabY = pt.y - clipCard.y;
-                clipWin.dragActive = true;
-            }
-            onPositionChanged: mouse => {
-                if (!pressed) return;
-                const pt = mapToItem(clipWin.contentItem, mouse.x, mouse.y);
-                clipWin.dragged = true;
-                clipWin.cardX = Math.max(12, Math.min(clipWin.width - clipCard.width - 12, pt.x - clipWin.dragGrabX));
-                clipWin.cardY = Math.max(12, Math.min(clipWin.height - clipCard.height - 12, pt.y - clipWin.dragGrabY));
-            }
-            onReleased: clipWin.dragActive = false
-            onDoubleClicked: { clipWin.dragged = false; clipWin.dragActive = false; }
-        }
-
-        Column {
-            anchors.fill: parent
-            anchors.margins: 18
-            spacing: 12
-
-            // Draggable header
-            Item {
-                width: parent.width
-                height: 28
-
-                MouseArea {
-                    anchors.fill: parent
-                    anchors.rightMargin: 100
-                    cursorShape: clipWin.dragActive ? Qt.ClosedHandCursor : Qt.OpenHandCursor
-                    onPressed: mouse => {
-                        const pt = mapToItem(clipWin.contentItem, mouse.x, mouse.y);
-                        if (!clipWin.dragged) { clipWin.cardX = clipCard.x; clipWin.cardY = clipCard.y; }
-                        clipWin.dragGrabX = pt.x - clipCard.x;
-                        clipWin.dragGrabY = pt.y - clipCard.y;
-                        clipWin.dragActive = true;
-                    }
-                    onPositionChanged: mouse => {
-                        if (!pressed) return;
-                        const pt = mapToItem(clipWin.contentItem, mouse.x, mouse.y);
-                        clipWin.dragged = true;
-                        clipWin.cardX = Math.max(12, Math.min(clipWin.width - clipCard.width - 12, pt.x - clipWin.dragGrabX));
-                        clipWin.cardY = Math.max(12, Math.min(clipWin.height - clipCard.height - 12, pt.y - clipWin.dragGrabY));
-                    }
-                    onReleased: clipWin.dragActive = false
-                    onDoubleClicked: { clipWin.dragged = false; clipWin.dragActive = false; }
-                }
+        // Header
+        Item {
+            width: parent.width
+            height: 28
 
                 Text {
                     anchors.left: parent.left
@@ -344,5 +253,4 @@ PanelWindow {
                 }
             }
         }
-    }
 }

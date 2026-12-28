@@ -1,25 +1,16 @@
-// Native Quickshell Bluetooth device picker & manager (Super+B or Control Center BT tile).
+// Native Quickshell Bluetooth device picker & manager (Super+Shift+B or Control Center BT tile).
 // Uses Quickshell.Bluetooth (BlueZ D-Bus) — auto-scans while open and stops scanning when closed.
 import QtQuick
 import Quickshell
-import Quickshell.Wayland
 import Quickshell.Bluetooth
+import "../components"
 
-PanelWindow {
+OverlayWindow {
     id: btWin
 
-    required property var shell
-    required property var theme
-
-    screen: shell.activeScreen
-    visible: shell.activeOverlay === "bluetooth"
-
-    anchors { top: true; bottom: true; left: true; right: true }
-
-    color: "transparent"
-    WlrLayershell.namespace: "darkrader-bluetooth"
-    WlrLayershell.layer: WlrLayer.Overlay
-    WlrLayershell.keyboardFocus: visible ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
+    overlayName: "bluetooth"
+    cardWidth: Math.min(520, width - 48)
+    cardHeight: 460
 
     readonly property var adapter: Bluetooth.defaultAdapter
     readonly property bool btEnabled: !!(adapter && adapter.enabled)
@@ -27,16 +18,6 @@ PanelWindow {
     property bool showUnnamed: false
     property int selectedIndex: 0
     property string autoConnectAddress: ""
-    property bool dragged: false
-    property bool dragActive: false
-    property real cardX: 0
-    property real cardY: 76
-    property real dragGrabX: 0
-    property real dragGrabY: 0
-
-    Region { id: cardMask; item: btCard }
-    Region { id: fullMask; item: btWin.contentItem }
-    mask: Region { regions: !btWin.visible ? [] : (btWin.dragged && !btWin.dragActive) ? [cardMask] : [fullMask] }
 
     function syncDiscovery() {
         if (!adapter) return;
@@ -49,8 +30,6 @@ PanelWindow {
     onVisibleChanged: {
         if (visible) {
             selectedIndex = 0;
-            dragged = false;
-            dragActive = false;
             keyScope.forceActiveFocus();
         }
         syncDiscovery();
@@ -58,13 +37,6 @@ PanelWindow {
 
     onDevicesChanged: {
         if (selectedIndex >= devices.length) selectedIndex = Math.max(0, devices.length - 1);
-    }
-
-    function nudgeCard(dx, dy) {
-        if (!dragged) { cardX = btCard.x; cardY = btCard.y; }
-        dragged = true;
-        cardX = Math.max(12, Math.min(btWin.width - btCard.width - 12, cardX + dx));
-        cardY = Math.max(12, Math.min(btWin.height - btCard.height - 12, cardY + dy));
     }
 
     function stepSelection(delta) {
@@ -158,17 +130,6 @@ PanelWindow {
         });
     }
 
-    // Backdrop
-    Rectangle {
-        anchors.fill: parent
-        visible: !btWin.dragged
-        color: btWin.theme.backdrop
-        MouseArea {
-            anchors.fill: parent
-            onClicked: btWin.shell.closeOverlays()
-        }
-    }
-
     Item {
         id: keyScope
         anchors.fill: parent
@@ -183,16 +144,8 @@ PanelWindow {
             if (dev) btWin.toggleDevice(dev);
         }
         Keys.onPressed: event => {
-            const alt = !!(event.modifiers & Qt.AltModifier);
+            if (btWin.handleNudgeKey(event)) return;
             const shift = !!(event.modifiers & Qt.ShiftModifier);
-            if (alt) {
-                const moveStep = shift ? 16 : 48;
-                if (event.key === Qt.Key_Left || event.key === Qt.Key_H) { btWin.nudgeCard(-moveStep, 0); event.accepted = true; return; }
-                if (event.key === Qt.Key_Right || event.key === Qt.Key_L) { btWin.nudgeCard(moveStep, 0); event.accepted = true; return; }
-                if (event.key === Qt.Key_Up || event.key === Qt.Key_K) { btWin.nudgeCard(0, -moveStep); event.accepted = true; return; }
-                if (event.key === Qt.Key_Down || event.key === Qt.Key_J) { btWin.nudgeCard(0, moveStep); event.accepted = true; return; }
-                if (event.key === Qt.Key_0) { btWin.dragged = false; btWin.dragActive = false; event.accepted = true; return; }
-            }
             if (event.key === Qt.Key_Down || event.key === Qt.Key_J || event.key === Qt.Key_Tab) { btWin.stepSelection(1); event.accepted = true; }
             else if (event.key === Qt.Key_Up || event.key === Qt.Key_K || event.key === Qt.Key_Backtab) { btWin.stepSelection(-1); event.accepted = true; }
             else if (event.key === Qt.Key_G && !shift && btWin.devices.length > 0) { btWin.selectedIndex = 0; devList.positionViewAtIndex(0, ListView.Contain); event.accepted = true; }
@@ -215,68 +168,15 @@ PanelWindow {
         }
     }
 
-    GlassCard {
-        id: btCard
-        theme: btWin.theme
-        highlighted: true
-        width: Math.min(520, parent.width - 48)
-        height: 460
-        x: btWin.dragged ? btWin.cardX : Math.round((parent.width - width) / 2)
-        y: btWin.dragged ? btWin.cardY : 76
+    Column {
+        anchors.fill: parent
+        anchors.margins: 18
+        spacing: 12
 
-        // Drag anywhere on card edges/background to reposition & pin
-        MouseArea {
-            anchors.fill: parent
-            cursorShape: btWin.dragActive ? Qt.ClosedHandCursor : Qt.ArrowCursor
-            onPressed: mouse => {
-                const pt = mapToItem(btWin.contentItem, mouse.x, mouse.y);
-                if (!btWin.dragged) { btWin.cardX = btCard.x; btWin.cardY = btCard.y; }
-                btWin.dragGrabX = pt.x - btCard.x;
-                btWin.dragGrabY = pt.y - btCard.y;
-                btWin.dragActive = true;
-            }
-            onPositionChanged: mouse => {
-                if (!pressed) return;
-                const pt = mapToItem(btWin.contentItem, mouse.x, mouse.y);
-                btWin.dragged = true;
-                btWin.cardX = Math.max(12, Math.min(btWin.width - btCard.width - 12, pt.x - btWin.dragGrabX));
-                btWin.cardY = Math.max(12, Math.min(btWin.height - btCard.height - 12, pt.y - btWin.dragGrabY));
-            }
-            onReleased: btWin.dragActive = false
-            onDoubleClicked: { btWin.dragged = false; btWin.dragActive = false; }
-        }
-
-        Column {
-            anchors.fill: parent
-            anchors.margins: 18
-            spacing: 12
-
-            // Draggable Header
-            Item {
-                width: parent.width
-                height: 30
-
-                MouseArea {
-                    anchors.fill: parent
-                    anchors.rightMargin: 190
-                    cursorShape: btWin.dragActive ? Qt.ClosedHandCursor : Qt.OpenHandCursor
-                    onPressed: mouse => {
-                        const pt = mapToItem(btWin.contentItem, mouse.x, mouse.y);
-                        if (!btWin.dragged) { btWin.cardX = btCard.x; btWin.cardY = btCard.y; }
-                        btWin.dragGrabX = pt.x - btCard.x;
-                        btWin.dragGrabY = pt.y - btCard.y;
-                        btWin.dragActive = true;
-                    }
-                    onPositionChanged: mouse => {
-                        if (!pressed) return;
-                        const pt = mapToItem(btWin.contentItem, mouse.x, mouse.y);
-                        btWin.dragged = true;
-                        btWin.cardX = Math.max(12, Math.min(btWin.width - btCard.width - 12, pt.x - btWin.dragGrabX));
-                        btWin.cardY = Math.max(12, Math.min(btWin.height - btCard.height - 12, pt.y - btWin.dragGrabY));
-                    }
-                    onReleased: btWin.dragActive = false
-                    onDoubleClicked: { btWin.dragged = false; btWin.dragActive = false; }
-                }
+        // Header
+        Item {
+            width: parent.width
+            height: 30
 
                 Row {
                     anchors.left: parent.left
@@ -537,5 +437,4 @@ PanelWindow {
                 }
             }
         }
-    }
 }
