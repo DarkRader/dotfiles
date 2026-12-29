@@ -20,12 +20,13 @@ root = "~/dotfiles"
 "~/.zsh" = {}
 "~/.zshrc" = {}
 
-# Dotfiles Tasks
+# Shared Tasks
 [tasks.check]
-description = "Run all repository health checks (dotfiles symlinks, git diff)"
-depends = ["dot:diff"]
+description = "Run all repository health checks (dotfiles symlinks, nix flake, git diff)"
+depends = ["dot:diff", "nix:check"]
 run = "git diff --check"
 
+# Dotfiles Tasks
 [tasks."dot:apply"]
 description = "Apply dotfile symlinks into home directory"
 run = "mise dot apply"
@@ -45,3 +46,16 @@ run = "mise dot add -l"
 [tasks."dot:unapply"]
 description = "Remove dotfile symlinks from home directory"
 run = "mise dot unapply"
+
+# Shared Nix Flake Tasks
+[tasks."nix:check"]
+description = "Verify flake evaluation across configurations"
+run = "nix flake check ./nix"
+
+[tasks."nix:update"]
+description = "Update nix flake lockfile dependencies"
+run = "nix flake update --flake ./nix"
+
+[tasks."nix:gc"]
+description = "Clean up old generations and garbage collect nix store"
+run = "nix-collect-garbage -d"

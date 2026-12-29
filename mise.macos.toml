@@ -7,11 +7,6 @@
 "~/.aerospace.toml" = {}
 "~/.config/vicinae/settings.json" = { source = ".config/vicinae/settings.macos.json" }
 
-[tasks.check]
-description = "Run all repository health checks (dotfiles symlinks, nix flake, git diff)"
-depends = ["dot:diff", "nix:check"]
-run = "git diff --check"
-
 # Macicon Tasks
 [tasks.icon]
 description = "Run macicon command"
@@ -44,19 +39,10 @@ description = "Rebuild and apply work macOS configuration"
 run = "sudo -H darwin-rebuild switch --flake ./nix#macbook-work"
 alias = "darwin:work"
 
-[tasks."nix:check"]
-description = "Verify flake evaluation across configurations"
-run = "nix flake check ./nix"
-alias = "darwin:check"
+[tasks."darwin:check"]
+description = "Verify flake evaluation across configurations (alias for nix:check)"
+depends = ["nix:check"]
 
 [tasks."nix:build"]
 description = "Build personal configuration without activating"
 run = "darwin-rebuild build --flake ./nix#macbook-personal"
-
-[tasks."nix:update"]
-description = "Update nix flake lockfile dependencies"
-run = "nix flake update --flake ./nix"
-
-[tasks."nix:gc"]
-description = "Clean up old generations and garbage collect nix store"
-run = "nix-collect-garbage -d"
