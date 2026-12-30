@@ -1234,10 +1234,25 @@ PanelWindow {
                                                                         onCanceled: overview.resetDrag()
                                                                     }
 
-                                                                    Column {
+                                                                    Image {
+                                                                        id: winIcon
+                                                                        readonly property string resolvedIcon: overview.shell.resolveAppIcon(modelData.appClass)
+                                                                        visible: status === Image.Ready && !!resolvedIcon
                                                                         anchors.left: parent.left
+                                                                        anchors.leftMargin: 7
+                                                                        anchors.verticalCenter: parent.verticalCenter
+                                                                        width: 26; height: 26
+                                                                        sourceSize.width: 52
+                                                                        sourceSize.height: 52
+                                                                        source: resolvedIcon
+                                                                        smooth: true
+                                                                        mipmap: true
+                                                                    }
+
+                                                                    Column {
+                                                                        anchors.left: winIcon.visible ? winIcon.right : parent.left
                                                                         anchors.right: moveBtns.visible ? moveBtns.left : parent.right
-                                                                        anchors.leftMargin: 10
+                                                                        anchors.leftMargin: winIcon.visible ? 7 : 10
                                                                         anchors.rightMargin: 6
                                                                         anchors.top: parent.top
                                                                         anchors.topMargin: 4

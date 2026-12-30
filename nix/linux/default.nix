@@ -4,6 +4,7 @@
     ./modules/packages.nix
     ./modules/flatpak.nix
     ./modules/defaults.nix
+    ./modules/icons.nix
     ./modules/hyprland.nix
     ./modules/helium.nix
     ./modules/brevlada.nix

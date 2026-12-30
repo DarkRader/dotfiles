@@ -91,6 +91,65 @@ ShellRoot {
         osd.showToast(glyph, label);
     }
 
+    // Resolve any desktop icon name or Hyprland window class to our unified DarkRader
+    // Apple-squircle icon PNG (nix/linux/modules/icons.nix), falling back to Freedesktop theme.
+    readonly property string darkraderIconsDir: (Quickshell.env("XDG_DATA_HOME") || (Quickshell.env("HOME") + "/.local/share")) + "/icons/DarkRader/256x256/apps/"
+    readonly property var customIconAliases: ({
+        "alacritty": "Alacritty",
+        "helium": "helium",
+        "helium-browser": "helium",
+        "heliumbrowser": "helium",
+        "discord": "com.discordapp.Discord",
+        "com.discordapp.discord": "com.discordapp.Discord",
+        "telegram": "org.telegram.desktop",
+        "telegramdesktop": "org.telegram.desktop",
+        "org.telegram.desktop": "org.telegram.desktop",
+        "obsidian": "md.obsidian.Obsidian",
+        "md.obsidian.obsidian": "md.obsidian.Obsidian",
+        "ticktick": "com.ticktick.TickTick",
+        "com.ticktick.ticktick": "com.ticktick.TickTick",
+        "zed": "dev.zed.Zed",
+        "dev.zed.zed": "dev.zed.Zed",
+        "gemini": "gemini",
+        "chrome-gemini.google.com__-default": "gemini",
+        "org.gnome.settings": "org.gnome.Settings",
+        "gnome-control-center": "org.gnome.Settings",
+        "com.chipichapa.brevlada": "com.chipichapa.Brevlada",
+        "brevlada": "com.chipichapa.Brevlada",
+        "org.gnome.nautilus": "org.gnome.Nautilus",
+        "nautilus": "org.gnome.Nautilus",
+        "vlc": "org.videolan.VLC",
+        "org.videolan.vlc": "org.videolan.VLC",
+        "stremio": "com.stremio.Stremio",
+        "com.stremio.stremio": "com.stremio.Stremio",
+        "prusaslicer": "com.prusa3d.PrusaSlicer",
+        "prusa-slicer": "com.prusa3d.PrusaSlicer",
+        "com.prusa3d.prusaslicer": "com.prusa3d.PrusaSlicer",
+        "com.prusa3d.prusaslicer.gcodeviewer": "com.prusa3d.PrusaSlicer.GCodeViewer",
+        "nvim": "nvim",
+        "neovim": "nvim"
+    })
+
+    function resolveAppIcon(nameOrClass) {
+        if (!nameOrClass) return "";
+        const raw = String(nameOrClass).trim();
+        const key = raw.toLowerCase();
+        if (customIconAliases[key]) {
+            return "file://" + darkraderIconsDir + customIconAliases[key] + ".png";
+        }
+        const direct = Quickshell.iconPath(raw, true);
+        if (direct) return direct;
+        const entry = DesktopEntries.heuristicLookup(raw);
+        if (entry && entry.icon) {
+            const ek = String(entry.icon).trim().toLowerCase();
+            if (customIconAliases[ek]) {
+                return "file://" + darkraderIconsDir + customIconAliases[ek] + ".png";
+            }
+            return Quickshell.iconPath(entry.icon, true);
+        }
+        return "";
+    }
+
     function screenshotRegion() {
         Quickshell.execDetached([
             "sh", "-c",

@@ -206,6 +206,7 @@ PanelWindow {
                 kind: "window",
                 title: w.title,
                 subtitle: (w.appClass ? w.appClass + " · " : "") + "Workspace " + w.workspaceId,
+                iconPath: shell.resolveAppIcon(w.appClass),
                 glyph: "󰖯",
                 badge: "WS " + w.workspaceId,
                 address: w.address,
@@ -236,7 +237,7 @@ PanelWindow {
         const appLimit = q ? 20 : 14;
         for (let i = 0; i < Math.min(apps.length, appLimit); i++) {
             const app = apps[i];
-            const iconPath = app.icon ? Quickshell.iconPath(app.icon, true) : "";
+            const iconPath = shell.resolveAppIcon(app.icon || app.id || app.name);
             items.push({
                 kind: "app",
                 title: app.name,
@@ -514,16 +515,21 @@ PanelWindow {
 
                         // App Icon or Glyph tile
                         Rectangle {
-                            width: 34; height: 34; radius: 10
+                            readonly property bool hasIcon: appIconImg.status === Image.Ready && !!modelData.iconPath
+                            width: 36; height: 36; radius: 10
                             anchors.verticalCenter: parent.verticalCenter
-                            color: selected ? launcher.theme.buttonHover : launcher.theme.buttonBg
+                            color: hasIcon ? "transparent" : (selected ? launcher.theme.buttonHover : launcher.theme.buttonBg)
 
                             Image {
+                                id: appIconImg
                                 anchors.centerIn: parent
-                                width: 24; height: 24
+                                width: 34; height: 34
+                                sourceSize.width: 68
+                                sourceSize.height: 68
                                 source: modelData.iconPath || ""
                                 smooth: true
-                                visible: status === Image.Ready && !!modelData.iconPath
+                                mipmap: true
+                                visible: parent.hasIcon
                             }
 
                             Text {
@@ -536,7 +542,7 @@ PanelWindow {
                                     : modelData.kind === "window"
                                         ? launcher.theme.blue
                                         : launcher.theme.accent
-                                visible: !modelData.iconPath
+                                visible: !parent.hasIcon
                             }
                         }
 
