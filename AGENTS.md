@@ -15,7 +15,7 @@ here. `.miserc.toml` sets `auto_env = true` so `mise` automatically loads
 ## Important Paths
 
 - `.aerospace.toml`: macOS AeroSpace window manager config (mapped in `mise.macos.toml`).
-- `.config/`, `.warp/`, `.zsh/`: configuration packages (`~/.zsh` includes `aliases.zsh`, `macos.zsh`, and `linux.zsh`).
+- `.config/`, `.zsh/`: configuration packages (`~/.zsh` includes `aliases.zsh`, `macos.zsh`, and `linux.zsh`).
 - `.zshrc`: root-level OS-aware shell entrypoint.
 - `.miserc.toml`: enables `auto_env = true` for OS-specific `mise` configs.
 - `mise.toml`: shared dotfile mappings and repository tasks.

@@ -1,15 +1,12 @@
 # Linux-specific mise configuration (auto-loaded on Linux via .miserc.toml).
-# Add Linux-only tools, dotfiles (e.g. Hyprland, Waybar, Vicinae overrides), and tasks here.
+# Add Linux-only tools, dotfiles (e.g. Hyprland, Quickshell, xremap, Podman), and tasks here.
 
 [dotfiles]
-# Hyprland 0.57+ modular Lua configuration, Quickshell, swaylock, xremap, and Podman (Linux-only)
+# Hyprland 0.57+ modular Lua configuration, Quickshell, xremap, and Podman (Linux-only)
 "~/.config/containers/containers.conf" = {}
 "~/.config/hypr" = {}
 "~/.config/quickshell" = {}
-"~/.config/swaylock" = {}
 "~/.config/xremap" = {}
-# Use shared Vicinae config directly until a separate settings.linux.json is added
-"~/.config/vicinae/settings.json" = { source = ".config/vicinae/shared.json" }
 # Flatpak Zed resets XDG_CONFIG_HOME to ~/.var/app/dev.zed.Zed/config
 "~/.var/app/dev.zed.Zed/config/zed/settings.json" = { source = ".config/zed/settings.json" }
 

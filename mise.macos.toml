@@ -5,7 +5,8 @@
 
 [dotfiles]
 "~/.aerospace.toml" = {}
-"~/.config/vicinae/settings.json" = { source = ".config/vicinae/settings.macos.json" }
+"~/.config/openlogi/config.toml" = {}
+"~/.config/vicinae/settings.json" = {}
 
 # Macicon Tasks
 [tasks.icon]

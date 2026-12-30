@@ -9,14 +9,10 @@ root = "~/dotfiles"
 "~/.config/gh/config.yml" = {}
 "~/.config/gh/hosts.yml" = {}
 "~/.config/nvim" = {}
-"~/.config/openlogi/config.toml" = {}
 "~/.config/starship.toml" = {}
 "~/.config/tmux/tmux.conf" = {}
-"~/.config/vicinae/shared.json" = {}
 "~/.config/zed/settings.json" = {}
 
-"~/.warp/settings.toml" = {}
-"~/.warp/themes" = {}
 "~/.zsh" = {}
 "~/.zshrc" = {}
 
